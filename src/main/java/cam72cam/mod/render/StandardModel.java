@@ -118,11 +118,9 @@ public class StandardModel {
         custom.add((matrix, pt) -> {
             matrix.model_view().multiply(transform);
 
-            try (With pass = RenderContext.applyBaseState(matrix)) {
-                Minecraft.getInstance().getItemRenderer().renderStatic(stack.internal(), ItemDisplayContext.NONE,
-                                                                       15728880, OverlayTexture.NO_OVERLAY,
-                                                                       new PoseStack(), RenderContext.IMMEDIATE, null,
-                                                                       0);
+            try (With ctx = RenderContext.apply(matrix)) {
+                Minecraft.getInstance().getItemRenderer().renderStatic(stack.internal(), ItemDisplayContext.NONE, 15728880, OverlayTexture.NO_OVERLAY,
+                                                                       new PoseStack(), RenderContext.IMMEDIATE, null, 0);
                 RenderContext.IMMEDIATE.endBatch();
             }
         });

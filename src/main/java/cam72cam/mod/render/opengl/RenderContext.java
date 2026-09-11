@@ -77,9 +77,9 @@ public class RenderContext {
         PipelineKey key = new PipelineKey(depthTest, cullFace, depthMask, blend);
         return PIPELINE_CACHE.computeIfAbsent(key, k -> {
             RenderPipeline.Builder builder = UMC_CORE.toBuilder()
-                    .withDepthTestFunction(k.depthTest() ? DepthTestFunction.LEQUAL_DEPTH_TEST : DepthTestFunction.NO_DEPTH_TEST)
-                    .withCull(k.cullFace())
-                    .withDepthWrite(k.depthMask());
+                                                     .withDepthTestFunction(k.depthTest() ? DepthTestFunction.LEQUAL_DEPTH_TEST : DepthTestFunction.NO_DEPTH_TEST)
+                                                     .withCull(k.cullFace())
+                                                     .withDepthWrite(k.depthMask());
             if (k.blend() != null) {
                 builder.withBlend(k.blend());
             } else {
@@ -89,7 +89,8 @@ public class RenderContext {
         });
     }
 
-    public static With applyBaseState(RenderState state) {
+    public static With apply(RenderState state) {
+        RenderContext.checkError();
         List<Runnable> restore = new ArrayList<>();
 
         if (state.model_view != null) {
@@ -117,6 +118,27 @@ public class RenderContext {
             restore.add(() -> RenderSystem.setShaderTexture(0, oldTexture));
         }
 
+        //TODO
+//        if (state.lightmap != null) {
+//            //Our custom shader will handle vanilla emissive stuff
+//            float oldX;
+//            float oldY;
+//            if (state.stage == Stage.ENTITY) {
+//                oldX = lastLightX;
+//                oldY = lastLightY;
+//            } else {
+////                oldX = GlStateManager.lastBrightnessX;
+////                oldY = GlStateManager.lastBrightnessY;
+//                //TODO Add our own tracer
+//                oldX = 1;
+//                oldY = 1;
+//            }
+//            setupLightMap(shader, state.lightmap[0], state.lightmap[1]);
+//            restore.add(() -> {
+//                setupLightMap(shader, oldX, oldY);
+//            });
+//        }
+
         if (state.scissor_test != null && state.scissor_test && state.scissor_range != null) {
             int scaleFactor = Minecraft.getInstance().getWindow().getGuiScale();
             int screenHeight = GUIHelpers.getScreenHeight() * scaleFactor;
@@ -131,18 +153,13 @@ public class RenderContext {
             restore.add(RenderSystem::disableScissorForRenderTypeDraws);
         }
 
-        return () -> restore.forEach(Runnable::run);
-    }
-
-    public static With apply(RenderState state) {
-        With ctx = applyBaseState(state);
 
         if (state.stage == Stage.ITEM_SPRITE_TEX) {
             Minecraft.getInstance().gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
         }
 
         checkError();
-        return ctx;
+        return () -> restore.forEach(Runnable::run);
     }
 
     @ApiStatus.Internal
