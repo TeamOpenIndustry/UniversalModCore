@@ -16,15 +16,14 @@ import cam72cam.mod.util.With;
 import cam72cam.mod.world.World;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.resource.RenderTargetDescriptor;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import com.mojang.serialization.MapCodec;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -32,14 +31,10 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
 import net.minecraft.client.resources.model.*;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.ARGB;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
-import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
 
 import java.io.File;
 import java.io.IOException;
@@ -223,58 +218,60 @@ public class ItemRender {
             }
         }
 
-        With restore = OptiFine.overrideFastRender(false);
-        RenderType.cutout().setupRenderState();
-
         RenderTargetDescriptor descriptor = new RenderTargetDescriptor(width, height, true, 0x00000000, true);
         RenderTarget fb = descriptor.allocate();
-        descriptor.prepare(fb);
 
         RenderState state = new RenderState();
         state.model_view().setIdentity();
         state.projection().setIdentity();
 
+        GpuTextureView oldColorOverride = RenderSystem.outputColorTextureOverride;
+        GpuTextureView oldDepthOverride = RenderSystem.outputDepthTextureOverride;
+        RenderSystem.outputColorTextureOverride = fb.getColorTextureView();
+        RenderSystem.outputDepthTextureOverride = fb.useDepth ? fb.getDepthTextureView() : null;
         try (With with = RenderContext.apply(state)) {
-            fb.blitToScreen();
             model.renderCustom(new RenderState().stage(RenderContext.Stage.ITEM_SPRITE_TEX));
-            GpuTexture result = fb.getColorTexture();
-            GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "Sprite buffer", 9, width * height * result.getFormat().pixelSize());
-            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-            ByteBuffer buff = ByteBuffer.allocateDirect(4 * width * height);
-            encoder.copyTextureToBuffer(result,
-                                        buffer,
-                                        0,
-                                        () -> {
-                                            try (GpuBuffer.MappedView gpubuffer$mappedview = encoder.mapBuffer(buffer, true, false)) {
-                                                for (int i = 0; i < width; i++) {
-                                                    for (int j = 0; j < height; j++) {
-                                                        int k1 = 0;
-                                                        int l1 = 0;
-                                                        int i2 = 0;
-                                                        int l2 = gpubuffer$mappedview.data().getInt((j + i * width) * result.getFormat().pixelSize());
-                                                        k1 += ARGB.red(l2);
-                                                        l1 += ARGB.green(l2);
-                                                        i2 += ARGB.blue(l2);
-                                                        buff.put((byte) i2).put((byte) l1).put((byte) k1).put((byte) 255);
-                                                    }
-                                                }
-                                            }
-                                            buffer.close();
-                                        },
-                                        0);
-            iconSheet.setSprite(id, buff);
-            try {
-                byte[] data = new byte[buff.capacity()];
-                buff.get(data);
-                Files.write(sprite.toPath(), data);
-            } catch (IOException e) {
-                ModCore.catching(e);
-                sprite.delete();
-            }
+        } finally {
+            RenderSystem.outputColorTextureOverride = oldColorOverride;
+            RenderSystem.outputDepthTextureOverride = oldDepthOverride;
         }
 
-        RenderType.cutout().clearRenderState();
-        restore.close();
+        GpuTexture result = fb.getColorTexture();
+        GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "Sprite buffer", 9, width * height * result.getFormat().pixelSize());
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        encoder.copyTextureToBuffer(result,
+                                    buffer,
+                                    0,
+                                    () -> {
+                                        Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
+                                        ByteBuffer buff = ByteBuffer.allocateDirect(4 * width * height);
+                                        try (GpuBuffer.MappedView gpubuffer$mappedview = encoder.mapBuffer(buffer, true, false)) {
+                                            ByteBuffer pixels = gpubuffer$mappedview.data();
+                                            int pixelSize = result.getFormat().pixelSize();
+                                            for (int y = 0; y < height; y++) {
+                                                for (int x = 0; x < width; x++) {
+                                                    //Target format is RGBA8, so the bytes are already R,G,B,A
+                                                    //(row-major, matching the old glReadPixels layout)
+                                                    int offset = (x + y * width) * pixelSize;
+                                                    buff.put(pixels.get(offset)).put(pixels.get(offset + 1)).put(pixels.get(offset + 2)).put(pixels.get(offset + 3));
+                                                }
+                                            }
+                                        }
+                                        buffer.close();
+                                        buff.flip();
+                                        iconSheet.setSprite(id, buff);
+                                        buff.rewind();
+                                        byte[] data = new byte[buff.remaining()];
+                                        buff.get(data);
+                                        try {
+                                            Files.write(sprite.toPath(), data);
+                                        } catch (IOException e) {
+                                            ModCore.catching(e);
+                                            sprite.delete();
+                                        }
+                                        Minecraft.getInstance().gameRenderer.lightTexture().turnOffLightLayer();
+                                    },
+                                    0);
     }
 
     static class UMCItemModelRenderer implements SpecialModelRenderer<ItemStack> {

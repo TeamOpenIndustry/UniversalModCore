@@ -58,6 +58,10 @@ public class RenderContext {
     public static float lastLightX;
     public static float lastLightY;
 
+    //Global renderer parameter applied through DynamicTransforms.ColorModulator (like the legacy
+    //RenderSystem.setShaderColor). Kept off the shader as a custom uniform for shader mod compatibility.
+    private static float[] colorModulator = {1, 1, 1, 1};
+
     public static ThreadLocal<RenderState> currentState = new ThreadLocal<>();
 
     private static final List<Runnable> deferredCall = new LinkedList<>();
@@ -65,31 +69,11 @@ public class RenderContext {
     private RenderContext() {
     }
 
-    private record PipelineKey(boolean depthTest, boolean cullFace, boolean depthMask, BlendFunction blend) {
-    }
-
-    private static RenderPipeline getPipeline(RenderState state) {
-        boolean depthTest = state.depth_test == null || state.depth_test;
-        boolean cullFace = state.cull_face == null || state.cull_face;
-        boolean depthMask = state.depth_mask == null || state.depth_mask;
-        BlendFunction blend = state.blend != null && state.blend.enabled ? state.blend.function : null;
-
-        PipelineKey key = new PipelineKey(depthTest, cullFace, depthMask, blend);
-        return PIPELINE_CACHE.computeIfAbsent(key, k -> {
-            RenderPipeline.Builder builder = UMC_CORE.toBuilder()
-                                                     .withDepthTestFunction(k.depthTest() ? DepthTestFunction.LEQUAL_DEPTH_TEST : DepthTestFunction.NO_DEPTH_TEST)
-                                                     .withCull(k.cullFace())
-                                                     .withDepthWrite(k.depthMask());
-            if (k.blend() != null) {
-                builder.withBlend(k.blend());
-            } else {
-                builder.withoutBlend();
-            }
-            return builder.build();
-        });
-    }
-
     public static With apply(RenderState state) {
+        return apply(state, RenderPipelines.ENTITY_CUTOUT);
+    }
+
+    public static With apply(RenderState state, RenderPipeline basePipeline) {
         RenderContext.checkError();
         List<Runnable> restore = new ArrayList<>();
 
@@ -118,26 +102,19 @@ public class RenderContext {
             restore.add(() -> RenderSystem.setShaderTexture(0, oldTexture));
         }
 
-        //TODO
-//        if (state.lightmap != null) {
-//            //Our custom shader will handle vanilla emissive stuff
-//            float oldX;
-//            float oldY;
-//            if (state.stage == Stage.ENTITY) {
-//                oldX = lastLightX;
-//                oldY = lastLightY;
-//            } else {
-////                oldX = GlStateManager.lastBrightnessX;
-////                oldY = GlStateManager.lastBrightnessY;
-//                //TODO Add our own tracer
-//                oldX = 1;
-//                oldY = 1;
-//            }
-//            setupLightMap(shader, state.lightmap[0], state.lightmap[1]);
-//            restore.add(() -> {
-//                setupLightMap(shader, oldX, oldY);
-//            });
-//        }
+        if (state.color != null) {
+            float[] oldColor = colorModulator.clone();
+            colorModulator = state.color.clone();
+            restore.add(() -> colorModulator = oldColor);
+        }
+
+        if (state.lightmap != null) {
+            //Our custom shader will handle vanilla emissive stuff
+            float oldX = state.stage == Stage.ENTITY ? lastLightX : 1;
+            float oldY = state.stage == Stage.ENTITY ? lastLightY : 1;
+            setupLightMap(UMC_CORE.getVertexFormat(), state.lightmap[0], state.lightmap[1]);
+            restore.add(() -> setupLightMap(UMC_CORE.getVertexFormat(), oldX, oldY));
+        }
 
         if (state.scissor_test != null && state.scissor_test && state.scissor_range != null) {
             int scaleFactor = Minecraft.getInstance().getWindow().getGuiScale();
@@ -152,7 +129,6 @@ public class RenderContext {
             RenderSystem.enableScissorForRenderTypeDraws(x, screenHeight - y - height, width, height);
             restore.add(RenderSystem::disableScissorForRenderTypeDraws);
         }
-
 
         if (state.stage == Stage.ITEM_SPRITE_TEX) {
             Minecraft.getInstance().gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
@@ -177,10 +153,10 @@ public class RenderContext {
         RenderPipeline pipeline = getPipeline(state);
 
         try {
+            //Global shader parameters (mapped in by apply())
             GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(
                     RenderSystem.getModelViewMatrix(),
-                    state.color != null ? new Vector4f(state.color[0], state.color[1], state.color[2], state.color[3])
-                                        : new Vector4f(1.0F, 1.0F, 1.0F, 1.0F),
+                    new Vector4f(colorModulator[0], colorModulator[1], colorModulator[2], colorModulator[3]),
                     RenderSystem.getModelOffset(),
                     RenderSystem.getTextureMatrix(),
                     RenderSystem.getShaderLineWidth());
@@ -259,6 +235,21 @@ public class RenderContext {
         }
     }
 
+    private static void setupLightMap(VertexFormat format, float x, float y) {
+        List<VertexFormatElement> elements = format.getElements();
+        for (int i = 0; i < elements.size(); i++) {
+            VertexFormatElement element = elements.get(i);
+            if (element.usage() == VertexFormatElement.Usage.UV) {
+                for (Map.Entry<String, VertexFormatElement> entry : format.getElementMapping().entrySet()) {
+                    if (entry.getValue() == element && entry.getKey().equals("UV2")) {
+                        //240 means full bright
+                        GL32.glVertexAttribI2i(i, (int) (x * FULL_BRIGHT), (int) (y * FULL_BRIGHT));
+                    }
+                }
+            }
+        }
+    }
+
     public static void addDeferred(Runnable runnable) {
         deferredCall.add(runnable);
     }
@@ -287,5 +278,29 @@ public class RenderContext {
         OVERLAY_TEXT, //Name plates...
 
         NONE
+    }
+
+    private record PipelineKey(boolean depthTest, boolean cullFace, boolean depthMask, BlendFunction blend) {}
+
+    private static RenderPipeline getPipeline(RenderState state) {
+        boolean depthTest = state.depth_test == null || state.depth_test;
+        boolean cullFace = state.cull_face == null || state.cull_face;
+        boolean depthMask = state.depth_mask == null || state.depth_mask;
+        BlendFunction blend = state.blend != null && state.blend.enabled ? state.blend.function : null;
+
+        PipelineKey key = new PipelineKey(depthTest, cullFace, depthMask, blend);
+        return PIPELINE_CACHE.computeIfAbsent(key, k -> {
+            RenderPipeline.Builder builder = UMC_CORE.toBuilder()
+                    .withLocation(ResourceLocation.fromNamespaceAndPath(ModCore.MODID, ""))
+                    .withDepthTestFunction(k.depthTest() ? DepthTestFunction.LEQUAL_DEPTH_TEST : DepthTestFunction.NO_DEPTH_TEST)
+                    .withCull(k.cullFace())
+                    .withDepthWrite(k.depthMask());
+            if (k.blend() != null) {
+                builder.withBlend(k.blend());
+            } else {
+                builder.withoutBlend();
+            }
+            return builder.build();
+        });
     }
 }

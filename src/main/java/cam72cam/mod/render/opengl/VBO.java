@@ -6,11 +6,9 @@ import cam72cam.mod.render.ShaderHelper;
 import cam72cam.mod.util.With;
 import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.systems.RenderPass;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL32;
 
@@ -149,14 +147,7 @@ public class VBO {
             settings.accept(state);
             this.state = state;
 
-            RenderType renderType;
             RenderPipeline pipeline;
-            renderType = switch (state.getStage()) {
-                case GUI, ITEM_IN_WORLD, ITEM_SPRITE_TEX -> RenderType.entityCutout(TextureAtlas.LOCATION_BLOCKS);
-                default -> ShaderHelper.isShaderPackEnabled()
-                           ? RenderType.entityCutout(TextureAtlas.LOCATION_BLOCKS)
-                           : RenderContext.UMC_CORE_RT;
-            };
 
             pipeline = switch (state.getStage()) {
                 //DirectDraw will set their shader respectively
@@ -168,9 +159,7 @@ public class VBO {
             };
             //Keep render target setting
             int boundFBO = GlStateManager.getFrameBuffer(GL32.GL_DRAW_FRAMEBUFFER);
-            if (renderType != null) {
-                renderType.setupRenderState();
-            }
+            Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
             GlStateManager._glBindFramebuffer(36160, boundFBO);
 
             GL32.glBindVertexArray(vao);
@@ -242,11 +231,9 @@ public class VBO {
             }
             RenderContext.checkError();
 
-            this.restore = RenderContext.apply(state).and(() -> {
+            this.restore = RenderContext.apply(state, pipeline).and(() -> {
                 RenderContext.checkError();
-                if (renderType != null) {
-                    renderType.clearRenderState();
-                }
+                Minecraft.getInstance().gameRenderer.lightTexture().turnOffLightLayer();
                 RenderContext.checkError();
             });
         }

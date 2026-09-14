@@ -60,7 +60,7 @@ public class BlendMode {
 
     public BlendMode constantColor(float r, float g, float b, float a) {
         function = new BlendFunction(SourceFactor.CONSTANT_COLOR, DestFactor.CONSTANT_COLOR, SourceFactor.CONSTANT_ALPHA, DestFactor.CONSTANT_ALPHA);
-        apply = apply.andThen(w -> {
+        apply = w -> {
             if (fourFloatBuffer == null) {
                 fourFloatBuffer = BufferUtils.createFloatBuffer(16);
             }
@@ -68,7 +68,7 @@ public class BlendMode {
             float[] oldColor = new float[] {fourFloatBuffer.get(0), fourFloatBuffer.get(1), fourFloatBuffer.get(2), fourFloatBuffer.get(3)};
             GL32.glBlendColor(r,g,b,a);
             return w.and(() -> GL32.glBlendColor(oldColor[0], oldColor[1], oldColor[2], oldColor[3]));
-        });
+        };
         return this;
     }
 

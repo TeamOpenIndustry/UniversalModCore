@@ -23,22 +23,23 @@ out vec4 overlayColor;
 out vec2 texCoord0;
 
 void main() {
-gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+    //TODO model view matrix
+    vec4 norm = ProjMat * vec4(Normal, 0.0);
 
-sphericalVertexDistance = fog_spherical_distance(Position);
-cylindricalVertexDistance = fog_cylindrical_distance(Position);
-#ifdef NO_CARDINAL_LIGHTING
-    vertexColor = Color;
-#else
-    vertexColor = minecraft_mix_light(Light0_Direction, Light1_Direction, Normal, Color);
-#endif
-#ifndef EMISSIVE
-    lightMapColor = texelFetch(Sampler2, UV2 / 16, 0);
-#endif
+    sphericalVertexDistance = fog_spherical_distance(Position);
+    cylindricalVertexDistance = fog_cylindrical_distance(Position);
+
+    if (UV2.x == 240 && UV2.y == 240) {
+        //Vanilla emissive
+        //TODO can we optimize this by implementing new vertex format?
+        vertexColor = Color;
+        lightMapColor = texelFetch(Sampler2, ivec2(15, 15), 0);
+    } else {
+        vertexColor = minecraft_mix_light(Light0_Direction, Light1_Direction, normalize(norm.xyz), Color);
+        lightMapColor = texelFetch(Sampler2, UV2 / 16, 0);
+    }
+
     overlayColor = texelFetch(Sampler1, UV1, 0);
-
-texCoord0 = UV0;
-#ifdef APPLY_TEXTURE_MATRIX
-    texCoord0 = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;
-#endif
+    texCoord0 = UV0;
 }

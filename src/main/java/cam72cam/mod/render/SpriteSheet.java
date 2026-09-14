@@ -22,7 +22,6 @@ public class SpriteSheet {
     private final Map<Identifier, SpriteInfo> sprites = new HashMap<>();
     private final List<SpriteInfo> unallocated = new ArrayList<>();
     private GpuTextureView view;
-    private NativeImage holder;
 
     /**
      * sprite width/height in px
@@ -42,7 +41,6 @@ public class SpriteSheet {
         tex.setTextureFilter(FilterMode.NEAREST, FilterMode.NEAREST, false);
         tex.setAddressMode(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE);
         this.view = RenderSystem.getDevice().createTextureView(tex);
-        this.holder = new NativeImage(sheetSize, sheetSize, false);
 
         for (int uPx = 0; uPx < sheetSize; uPx += spriteSize) {
             for (int vPx = 0; vPx < sheetSize; vPx += spriteSize) {
@@ -66,16 +64,10 @@ public class SpriteSheet {
             sprites.put(id, unallocated.remove(0));
         }
         SpriteInfo sprite = sprites.get(id);
-        byte[] data = new byte[pixels.capacity()];
-        pixels.get(data);
-
-        int idx = 0;
-        for (int x = sprite.uPx; x < sprite.uPx + spriteSize; x++) {
-            for (int y = sprite.vPx; y < sprite.vPx + spriteSize; y++) {
-                int col = data[idx++] >> 8 | data[idx++] >> 8 | data[idx++] >> 8 | data[idx++] << 24;
-                holder.setPixelABGR(x, y, col);
-            }
-        }
+        //Pixels are tightly packed RGBA, upload them straight into this sprite's slot in the sheet
+        RenderSystem.getDevice().createCommandEncoder().writeToTexture(sprite.view.texture(),
+                                                                       pixels.asIntBuffer(), NativeImage.Format.RGBA,
+                                                                       0, 0, sprite.uPx, sprite.vPx, spriteSize, spriteSize);
     }
 
     /**

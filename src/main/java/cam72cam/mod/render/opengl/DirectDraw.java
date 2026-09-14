@@ -1,25 +1,28 @@
 package cam72cam.mod.render.opengl;
 
+import cam72cam.mod.ModCore;
 import cam72cam.mod.math.Vec3d;
-import cam72cam.mod.util.With;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class DirectDraw {
-    private static final RenderType DIRECT_DRAW =
+    private static final RenderType UMC_DD_QUAD =
             RenderType.create("UMC_DD", 32768, true, false,
-                                               RenderPipeline.builder()
-                                                             .withVertexShader("core/position_tex_color")
-                                                             .withFragmentShader("core/position_tex_color")
-                                                             .withSampler("Sampler0")
-                                                             .withBlend(BlendFunction.TRANSLUCENT).build(),
-                                               RenderType.CompositeState.builder().setLightmapState(RenderStateShard.LIGHTMAP).createCompositeState(true));
+                              RenderPipeline.builder()
+                                            .withLocation(ResourceLocation.fromNamespaceAndPath(ModCore.MODID, "direct_draw"))
+                                            .withVertexShader("core/position_tex_color")
+                                            .withFragmentShader("core/position_tex_color")
+                                            .withSampler("Sampler0")
+                                            .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
+                                            .withBlend(BlendFunction.TRANSLUCENT).build(),
+                              RenderType.CompositeState.builder().setLightmapState(RenderStateShard.LIGHTMAP).createCompositeState(true));
     private final List<VertexBuilder> verts = new ArrayList<>();
 
     public void draw(RenderState state) {
@@ -35,16 +38,14 @@ public class DirectDraw {
                 }
             }
 
-            try (With ctx = RenderContext.apply(state)) {
-                for (VertexBuilder vert : verts) {
-                    vert.draw(builder);
-                }
+            for (VertexBuilder vert : verts) {
+                vert.draw(builder);
+            }
 
-                MeshData data = builder.build();
-                if (data != null) {
-                    //TODO other render types?
-                    DIRECT_DRAW.draw(data);
-                }
+            MeshData data = builder.build();
+            if (data != null) {
+                //TODO other render types?
+                RenderContext.applyAndDraw(data, state);
             }
         };
         if (state.getStage() != RenderContext.Stage.ENTITY) {
