@@ -12,6 +12,8 @@ import it.unimi.dsi.fastutil.objects.Object2IntArrayMap;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
 import java.util.*;
 
 public class SimpleModelBuilder implements IModelBuilder {
@@ -19,11 +21,11 @@ public class SimpleModelBuilder implements IModelBuilder {
     private final Set<String> variants;
 
     // 3 floats per vertex (x, y, z)
-    private final Buffers.FloatBuffer posIndices = new Buffers.FloatBuffer(1024);
+    private Buffers.FloatBuffer posIndices = new Buffers.FloatBuffer(1024);
     // 2 floats per uv (u, v)
-    private final Buffers.FloatBuffer uvIndices = new Buffers.FloatBuffer(1024);
+    private Buffers.FloatBuffer uvIndices = new Buffers.FloatBuffer(1024);
     // 3 floats per normal (x, y, z)
-    private final Buffers.FloatBuffer normIndices = new Buffers.FloatBuffer(1024);
+    private Buffers.FloatBuffer normIndices = new Buffers.FloatBuffer(1024);
     // Internal scale for positions when building
     private final double scale;
     // Cacheable input supplier
@@ -270,19 +272,29 @@ public class SimpleModelBuilder implements IModelBuilder {
         finished = true;
     }
 
-    public Model build() {
+    public ByteBuffer build() {
+        ByteBuffer buff;
         if (hasNormal) {
-            return build(VAOLayout.POS_TEX_COLOR_NORMAL);
+            buff = build(VAOLayout.POS_TEX_COLOR_NORMAL);
+        } else {
+            buff = build(VAOLayout.POS_TEX_COLOR);
         }
-        return build(VAOLayout.POS_TEX_COLOR);
+        // Since this is only called in ModelCache we can safely destroy cache here
+        this.posIndices = null;
+        this.uvIndices = null;
+        this.normIndices = null;
+        this.faceBuffer = null;
+        this.materialByFace = null;
+        return buff;
     }
 
-    public Model build(VAOLayout layout) {
+    public ByteBuffer build(VAOLayout layout) {
         checkFinished();
 
         int strideF = layout.getStride();
         int triCount = faceBuffer.size() / 9;
-        float[] data = new float[triCount * 3 * strideF];
+        ByteBuffer data = ByteBuffer.allocate(triCount * 3 * strideF * Float.BYTES);
+        FloatBuffer fb = data.asFloatBuffer();
 
         int posOff = layout.getOffset(VAOLayout.Usage.POSITION);
         int uvOff = layout.getOffset(VAOLayout.Usage.UV);
@@ -327,32 +339,32 @@ public class SimpleModelBuilder implements IModelBuilder {
                 int uvIdx = faceBuffer.get(b + k * 3 + 1);
                 int nrmIdx = faceBuffer.get(b + k * 3 + 2);
 
-                data[base + posOff] = pX;
-                data[base + posOff + 1] = pY;
-                data[base + posOff + 2] = pZ;
+                fb.put(base + posOff, pX);
+                fb.put(base + posOff + 1, pY);
+                fb.put(base + posOff + 2, pZ);
 
                 if (uvOff != -1) {
                     // Converted into atlas space on the fly, with 0.5 as fallback if missing
                     float u = uvIdx >= 0 ? uvIndices.get(uvIdx * 2) : 0.5f;
                     float v = uvIdx >= 0 ? uvIndices.get(uvIdx * 2 + 1) : 0.5f;
-                    data[base + uvOff] = converter.convertU(u - offU);
-                    data[base + uvOff + 1] = converter.convertV(v - offV);
+                    fb.put(base + uvOff, converter.convertU(u - offU));
+                    fb.put(base + uvOff + 1, converter.convertV(v - offV));
                 }
 
                 if (colorOff != -1) {
                     // Vertex color carries the material color; color-only materials draw a white
                     // albedo slot so the color shows through directly (no double-application)
-                    data[base + colorOff] = mat.r;
-                    data[base + colorOff + 1] = mat.g;
-                    data[base + colorOff + 2] = mat.b;
-                    data[base + colorOff + 3] = mat.a;
+                    fb.put(base + colorOff, mat.r);
+                    fb.put(base + colorOff + 1, mat.g);
+                    fb.put(base + colorOff + 2, mat.b);
+                    fb.put(base + colorOff + 3, mat.a);
                 }
 
                 if (normalOff != -1) {
                     if (nrmIdx >= 0) {
-                        data[base + normalOff] = normIndices.get(nrmIdx * 3);
-                        data[base + normalOff + 1] = normIndices.get(nrmIdx * 3 + 1);
-                        data[base + normalOff + 2] = normIndices.get(nrmIdx * 3 + 2);
+                        fb.put(base + normalOff, normIndices.get(nrmIdx * 3));
+                        fb.put(base + normalOff + 1, normIndices.get(nrmIdx * 3 + 1));
+                        fb.put(base + normalOff + 2, normIndices.get(nrmIdx * 3 + 2));
                     } else {
                         // Generate normal
                         // pb.subtract(pa).crossProduct(pc.subtract(pa)).normalize()
@@ -370,15 +382,15 @@ public class SimpleModelBuilder implements IModelBuilder {
                             ny = (float) (ny * inv);
                             nz = (float) (nz * inv);
                         }
-                        data[base + normalOff] = nx;
-                        data[base + normalOff + 1] = ny;
-                        data[base + normalOff + 2] = nz;
+                        fb.put(base + normalOff, nx);
+                        fb.put(base + normalOff + 1, ny);
+                        fb.put(base + normalOff + 2, nz);
                     }
                 }
             }
         }
 
-        return new Model(modelLoc, layout, () -> data, groups, repacker.hasSpecular(), repacker.hasNormal(), smoothShading, repacker.getWidth(), repacker.getHeight());
+        return data;
     }
 
     public TextureRepacker getRepacker() {
