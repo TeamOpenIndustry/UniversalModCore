@@ -8,13 +8,12 @@ import cam72cam.mod.model.common.util.Buffers;
 import cam72cam.mod.model.common.util.MalformedModelException;
 import cam72cam.mod.resource.Identifier;
 import cam72cam.mod.serialization.ResourceCache;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
-import it.unimi.dsi.fastutil.ints.IntArraySet;
+import it.unimi.dsi.fastutil.ints.*;
+import it.unimi.dsi.fastutil.objects.Object2IntArrayMap;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.util.*;
-import java.util.stream.Collectors;
 
 public class SimpleModelBuilder implements IModelBuilder {
     private final Identifier modelLoc;
@@ -23,7 +22,7 @@ public class SimpleModelBuilder implements IModelBuilder {
     // 3 floats per vertex (x, y, z)
     private final Buffers.FloatBuffer posIndices = new Buffers.FloatBuffer(1024);
     // 2 floats per uv (u, v)
-    private Buffers.FloatBuffer uvIndices = new Buffers.FloatBuffer(1024);
+    private final Buffers.FloatBuffer uvIndices = new Buffers.FloatBuffer(1024);
     // 3 floats per normal (x, y, z)
     private final Buffers.FloatBuffer normIndices = new Buffers.FloatBuffer(1024);
     // Internal scale for positions when building
@@ -38,13 +37,13 @@ public class SimpleModelBuilder implements IModelBuilder {
     private Buffers.IntBuffer materialByFace = new Buffers.IntBuffer(1024);
 
     private final List<Material> materials = new ArrayList<>();
-    private final Map<String, Integer> materialIds = new HashMap<>();
-    private final Set<Integer> usedMaterials = new IntArraySet(); // Useful when repacking UVs
+    private final Object2IntArrayMap<String> materialIds = new Object2IntArrayMap<>();
+    private final IntArraySet usedMaterials = new IntArraySet(); // Useful when repacking UVs
     private int currMaterial;
     private TextureRepacker repacker;
 
     private final List<String> groupNames = new ArrayList<>();
-    private final List<Integer> groupStartFaces = new IntArrayList();
+    private final IntArrayList groupStartFaces = new IntArrayList();
     private boolean smoothShading;
 
     private final LinkedHashMap<String, ModelGroup> groups = new LinkedHashMap<>();
@@ -66,6 +65,7 @@ public class SimpleModelBuilder implements IModelBuilder {
         input.apply(modelLoc);
         // Faces without an explicit usemtl resolve to the default material
         materials.add(new Material(this, "undefined"));
+        materialIds.defaultReturnValue(-1);
         materialIds.put("undefined", 0);
         currMaterial = 0;
         // Add default group
@@ -86,10 +86,10 @@ public class SimpleModelBuilder implements IModelBuilder {
     @Override
     public void setCurrentMaterial(Material mat) {
         checkUnfinished();
-        Integer id = materialIds.get(mat.name);
-        if (id == null) {
+        int id = materialIds.getInt(mat.name);
+        if (id == materialIds.defaultReturnValue()) {
             id = materials.size();
-            materialIds.put(mat.name, id);
+            materialIds.put(mat.name, materials.size());
             materials.add(mat);
         }
         currMaterial = id;
@@ -176,22 +176,27 @@ public class SimpleModelBuilder implements IModelBuilder {
 
         // Reorder faces by group name so that vertex order matches name order
         {
-            Integer[] order = new Integer[groupNames.size()];
+            int[] order = new int[groupNames.size()];
             for (int i = 0; i < order.length; i++) {
                 order[i] = i;
             }
-            Arrays.sort(order, (a, b) -> groupNames.get(a).compareTo(groupNames.get(b)));
+            IntArrays.quickSort(order, new AbstractIntComparator() {
+                @Override
+                public int compare(int a, int b) {
+                    return groupNames.get(a).compareTo(groupNames.get(b));
+                }
+            });
 
             int[] srcFaces = faceBuffer.raw();
             int[] srcMat = materialByFace.raw();
             int[] sortedFaces = new int[faceBuffer.size()];
             int[] sortedMat = new int[materialByFace.size()];
             List<String> sortedNames = new ArrayList<>(groupNames.size());
-            List<Integer> sortedStarts = new IntArrayList(groupNames.size());
+            IntArrayList sortedStarts = new IntArrayList(groupNames.size());
             int curr = 0;
             for (int gi : order) {
-                int start = groupStartFaces.get(gi);
-                int end = gi + 1 < groupStartFaces.size() ? groupStartFaces.get(gi + 1) : triCount;
+                int start = groupStartFaces.getInt(gi);
+                int end = gi + 1 < groupStartFaces.size() ? groupStartFaces.getInt(gi + 1) : triCount;
                 int triLen = end - start;
                 System.arraycopy(srcFaces, start * 9, sortedFaces, curr * 9, triLen * 9);
                 System.arraycopy(srcMat, start, sortedMat, curr, triLen);
@@ -208,25 +213,26 @@ public class SimpleModelBuilder implements IModelBuilder {
         }
 
         // Build groups data
+        BitSet usedVerts = new BitSet(posIndices.size() / 3);
         for (int i = 0; i < groupNames.size(); i++) {
-            int start = groupStartFaces.get(i);
-            int end = (i + 1 < groupStartFaces.size() ? groupStartFaces.get(i + 1) : triCount) - 1;
+            int start = groupStartFaces.getInt(i);
+            int end = (i + 1 < groupStartFaces.size() ? groupStartFaces.getInt(i + 1) : triCount) - 1;
 
             if (start > end) {
                 //Skip empty groups
                 continue;
             }
 
-            boolean[] usedVerts = new boolean[posIndices.size() / 3];
             List<Vec3d> points = new ArrayList<>();
+            usedVerts.clear();
             for (int tri = start; tri <= end; tri++) {
                 int idx = tri * 9;
 
                 // De-duplicated vertex data for group building
                 for (int k = 0; k < 3; k++) {
                     int posIdx = faceBuffer.get(idx + k * 3);
-                    if (!usedVerts[posIdx]) {
-                        usedVerts[posIdx] = true;
+                    if (!usedVerts.get(posIdx)) {
+                        usedVerts.set(posIdx);
                         points.add(new Vec3d(posIndices.get(posIdx * 3), posIndices.get(posIdx * 3 + 1), posIndices.get(posIdx * 3 + 2)));
                     }
                 }
@@ -254,7 +260,10 @@ public class SimpleModelBuilder implements IModelBuilder {
         }
 
         // Build the texture atlas, uv conversion are done later in build() to avoid large arrays
-        Set<Material> used = usedMaterials.stream().map(materials::get).collect(Collectors.toSet());
+        Set<Material> used = new HashSet<>();
+        for (int i : usedMaterials) {
+            used.add(materials.get(i));
+        }
         repacker = new TextureRepacker(this, used, variants);
 
         finished = true;
@@ -415,9 +424,15 @@ public class SimpleModelBuilder implements IModelBuilder {
                 return;
             }
 
-            int[] indices;
             if (vertCount == 3) {
-                indices = FaceUtils.TRIANGLE;
+                for (int k = 0; k < 3; k++) {
+                    int base = k * 3;
+                    faceBuffer.add(buffer.get(base));
+                    faceBuffer.add(buffer.get(base + 1));
+                    faceBuffer.add(buffer.get(base + 2));
+                }
+                materialByFace.add(currMaterial);
+                usedMaterials.add(currMaterial);
             } else {
                 float[] positions = new float[vertCount * 3];
                 for (int i = 0; i < buffer.size(); i += 3) {
@@ -426,19 +441,19 @@ public class SimpleModelBuilder implements IModelBuilder {
                     positions[i+1] = posIndices.get(p*3 + 1);
                     positions[i+2] = posIndices.get(p*3 + 2);
                 }
-                indices = FaceUtils.triangulate(positions);
-            }
+                int[] indices = FaceUtils.triangulate(positions);
 
-            // materialByFace is one entry per triangle, so add it once per 3 vertices
-            for (int t = 0; t < indices.length; t += 3) {
-                for (int k = 0; k < 3; k++) {
-                    int i = indices[t + k];
-                    faceBuffer.add(buffer.get(i * 3));
-                    faceBuffer.add(buffer.get(i * 3 + 1));
-                    faceBuffer.add(buffer.get(i * 3 + 2));
+                // materialByFace is one entry per triangle, so add it once per 3 vertices
+                for (int t = 0; t < indices.length; t += 3) {
+                    for (int k = 0; k < 3; k++) {
+                        int i = indices[t + k];
+                        faceBuffer.add(buffer.get(i * 3));
+                        faceBuffer.add(buffer.get(i * 3 + 1));
+                        faceBuffer.add(buffer.get(i * 3 + 2));
+                    }
+                    materialByFace.add(currMaterial);
+                    usedMaterials.add(currMaterial);
                 }
-                materialByFace.add(currMaterial);
-                usedMaterials.add(currMaterial);
             }
 
             buffer.clear();
