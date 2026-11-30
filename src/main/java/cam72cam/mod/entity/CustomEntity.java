@@ -104,7 +104,7 @@ public class CustomEntity extends Entity {
     @Override
     public void setRotationRoll(float roll) {
         DataWatcher dataManager = internal.getDataWatcher();
-        float prevRoll = dataManager.getWatchableObjectFloat(ModdedEntity.PREV_ROLL);
+        float prevRoll = dataManager.getWatchableObjectFloat(ModdedEntity.ROLL);
         while (roll - prevRoll < -180.0F)
         {
             prevRoll -= 360.0F;
