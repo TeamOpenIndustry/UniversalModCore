@@ -1,10 +1,11 @@
 package cam72cam.mod.model.common.util;
 
-import cam72cam.mod.ModCore;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBuffer;
+import java.awt.image.DataBufferInt;
 
 public class ImageUtils {
     public static Pair<Integer, Integer> scaleSize(int width, int height, int maxSize) {
@@ -27,21 +28,30 @@ public class ImageUtils {
     }
 
 
-    public static int[] toRGBA(BufferedImage image) {
+    public static byte[] toRGBA(BufferedImage image) {
         long start = System.currentTimeMillis();
-        int[] pixels = new int[image.getWidth() * image.getHeight()];
-        image.getRGB(0, 0, image.getWidth(), image.getHeight(), pixels, 0, image.getWidth());
-        for (int i = 0; i < pixels.length; i++) {
-            int c_argb = pixels[i];
-            int a = c_argb >> 24 & 255;
-            int r = c_argb >> 16 & 255;
-            int g = c_argb >> 8 & 255;
-            int b = c_argb >> 0 & 255;
-            pixels[i] = (r << 24) | (g << 16) | (b << 8) | a;
+        int width = image.getWidth();
+        int height = image.getHeight();
 
-            //pixels[i] = (argb & 0xFFFFFF) << 8 | (argb >> 24);
+        // Standard ARGB images expose their backing int[] directly; read it without copy.
+        int[] pixels;
+        DataBuffer buffer = image.getRaster().getDataBuffer();
+        if (image.getType() == BufferedImage.TYPE_INT_ARGB && buffer instanceof DataBufferInt) {
+            pixels = ((DataBufferInt) buffer).getData();
+        } else {
+            pixels = new int[width * height];
+            image.getRGB(0, 0, width, height, pixels, 0, width);
         }
-        ModCore.debug("Fetching pixels for %sx%s took %sms", image.getWidth(), image.getHeight(), (System.currentTimeMillis() - start));
-        return pixels;
+
+        // Big-endian ARGB int == bytes [R, G, B, A]
+        byte[] rgba = new byte[width * height * 4];
+        for (int i = 0, j = 0; i < pixels.length; i++, j += 4) {
+            int c_argb = pixels[i];
+            rgba[j] = (byte) (c_argb >> 16);
+            rgba[j + 1] = (byte) (c_argb >> 8);
+            rgba[j + 2] = (byte) c_argb;
+            rgba[j + 3] = (byte) (c_argb >> 24);
+        }
+        return rgba;
     }
 }
