@@ -1,6 +1,5 @@
 package cam72cam.mod.model.common.mesh;
 
-import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.model.common.material.Material;
 import cam72cam.mod.model.common.material.TextureRepacker;
 import cam72cam.mod.model.common.util.FaceUtils;
@@ -214,6 +213,8 @@ public class SimpleModelBuilder implements IModelBuilder {
 
         // Build groups data
         BitSet usedVerts = new BitSet(posIndices.size() / 3);
+        float[] positions = posIndices.raw();
+        int[] pointIdx = new int[posIndices.size() / 3]; // reused, valid range is [0, pointCount)
         for (int i = 0; i < groupNames.size(); i++) {
             int start = groupStartFaces.getInt(i);
             int end = (i + 1 < groupStartFaces.size() ? groupStartFaces.getInt(i + 1) : triCount) - 1;
@@ -223,7 +224,7 @@ public class SimpleModelBuilder implements IModelBuilder {
                 continue;
             }
 
-            List<Vec3d> points = new ArrayList<>();
+            int pointCnt = 0;
             usedVerts.clear();
             for (int tri = start; tri <= end; tri++) {
                 int idx = tri * 9;
@@ -233,7 +234,7 @@ public class SimpleModelBuilder implements IModelBuilder {
                     int posIdx = faceBuffer.get(idx + k * 3);
                     if (!usedVerts.get(posIdx)) {
                         usedVerts.set(posIdx);
-                        points.add(new Vec3d(posIndices.get(posIdx * 3), posIndices.get(posIdx * 3 + 1), posIndices.get(posIdx * 3 + 2)));
+                        pointIdx[pointCnt++] = posIdx;
                     }
                 }
 
@@ -256,7 +257,7 @@ public class SimpleModelBuilder implements IModelBuilder {
                     mat.copiesOnV = Math.max(mat.copiesOnV, (int) Math.ceil(vmaxV - offV));
                 }
             }
-            groups.put(groupNames.get(i), ModelGroup.buildGroup(groupNames.get(i), start, end, points));
+            groups.put(groupNames.get(i), ModelGroup.buildGroup(groupNames.get(i), start, end, positions, pointIdx, pointCnt));
         }
 
         // Build the texture atlas, uv conversion are done later in build() to avoid large arrays
