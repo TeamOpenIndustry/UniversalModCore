@@ -27,7 +27,7 @@ public class OBJParser {
                 if (line.isEmpty() || line.startsWith("#")) {
                     continue;
                 }
-                String[] args = line.split("\\s+");
+                String[] args = line.split(" ");
                 switch (args[0]) {
                     case "mtllib":
                         parseMTL(builder, args[1], materials);
