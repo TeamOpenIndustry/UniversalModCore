@@ -8,7 +8,6 @@ import cam72cam.mod.model.common.util.MalformedModelException;
 import cam72cam.mod.resource.Identifier;
 import cam72cam.mod.serialization.ResourceCache;
 import it.unimi.dsi.fastutil.ints.*;
-import it.unimi.dsi.fastutil.objects.Object2IntArrayMap;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -38,7 +37,7 @@ public class SimpleModelBuilder implements IModelBuilder {
     private Buffers.IntBuffer materialByFace = new Buffers.IntBuffer(1024);
 
     private final List<Material> materials = new ArrayList<>();
-    private final Object2IntArrayMap<String> materialIds = new Object2IntArrayMap<>();
+    private final HashMap<String, Integer> materialIds = new HashMap<>();
     private final IntArraySet usedMaterials = new IntArraySet(); // Useful when repacking UVs
     private int currMaterial;
     private TextureRepacker repacker;
@@ -66,7 +65,6 @@ public class SimpleModelBuilder implements IModelBuilder {
         input.apply(modelLoc);
         // Faces without an explicit usemtl resolve to the default material
         materials.add(new Material(this, "undefined"));
-        materialIds.defaultReturnValue(-1);
         materialIds.put("undefined", 0);
         currMaterial = 0;
         // Add default group
@@ -87,8 +85,8 @@ public class SimpleModelBuilder implements IModelBuilder {
     @Override
     public void setCurrentMaterial(Material mat) {
         checkUnfinished();
-        int id = materialIds.getInt(mat.name);
-        if (id == materialIds.defaultReturnValue()) {
+        Integer id = materialIds.get(mat.name);
+        if (id == null) {
             id = materials.size();
             materialIds.put(mat.name, materials.size());
             materials.add(mat);
