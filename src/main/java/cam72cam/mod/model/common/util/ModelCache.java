@@ -88,7 +88,7 @@ public class ModelCache implements AutoCloseable {
      * @return the loaded model
      */
     public Model buildModel(int cacheSeconds) throws IOException {
-        Supplier<GenericByteBuffer> vboData = cache.getResource("model.bin", builder -> new GenericByteBuffer(builder.build().getVboData()));
+        Supplier<GenericByteBuffer> vboData = cache.getResource("model.bin", builder -> new GenericByteBuffer(builder.build()));
 
         LinkedHashMap<String, ModelGroup> groups = new LinkedHashMap<>();
         for (ModelGroup group : meta.getList("groups", ModelGroup::deserialize)) {

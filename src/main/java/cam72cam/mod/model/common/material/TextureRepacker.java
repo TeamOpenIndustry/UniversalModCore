@@ -192,21 +192,18 @@ public class TextureRepacker {
                     }
                 }
             }
-            if (image == null) {
-                // Untextured, or a missing specular/normal channel: solid tile, drawn copiesU*copiesV times.
-                image = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_ARGB);
-                for (int px = 0; px < size.width; px++) {
-                    for (int py = 0; py < size.height; py++) {
-                        image.setRGB(px, py, fallbackColor);
-                    }
-                }
-            }
 
             int copiesU = materials.stream().mapToInt(m -> m.copiesOnU).max().getAsInt();
             int copiesV = materials.stream().mapToInt(m -> m.copiesOnV).max().getAsInt();
+            graphics.setColor(new Color(fallbackColor, true));
             for (int cU = 0; cU < copiesU; cU++) {
                 for (int cV = 0; cV < copiesV; cV++) {
-                    graphics.drawImage(image, x + image.getWidth() * cU, y + image.getHeight() * cV, null);
+                    if (image == null) {
+                        // Untextured, or a missing specular/normal channel, draw solid tiles
+                        graphics.fillRect(x + size.width * cU, y + size.height * cV, size.width, size.height);
+                    } else {
+                        graphics.drawImage(image, x + image.getWidth() * cU, y + image.getHeight() * cV, null);
+                    }
                 }
             }
             if (right != null) {
