@@ -171,8 +171,9 @@ public class ItemStack {
      * Think about milk bucket when crafting cakes
      */
     public ItemStack getRemainder() {
-        if (internal().getItem().hasCraftingRemainingItem(internal())) {
-            return new ItemStack(internal().getItem().getCraftingRemainingItem(internal()));
+        net.minecraft.world.item.ItemStack remainder = internal().getItem().getCraftingRemainder(internal());
+        if (remainder != net.minecraft.world.item.ItemStack.EMPTY) {
+            return new ItemStack(remainder);
         }
         return EMPTY;
     }
