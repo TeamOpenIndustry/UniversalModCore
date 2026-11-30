@@ -4,9 +4,7 @@ import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.serialization.TagCompound;
 import org.apache.commons.lang3.tuple.Pair;
 
-import java.util.List;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 public class ModelGroup {
     public final String name;
@@ -79,41 +77,86 @@ public class ModelGroup {
      * @param name    Group name
      * @param start   First face index (inclusive)
      * @param faceEnd Last face index (inclusive)
-     * @param points  The de-duplicated vertex positions belonging to the group
+     * @param posLookup  Flat xyz positions, 3 floats per vertex
+     * @param pointIdx   De-duplicated vertex indices belonging to the group
+     * @param pointCnt Number of valid entries in {@code pointIdx}
      * @return The constructed group
      */
-    public static ModelGroup buildGroup(String name, int start, int faceEnd, List<Vec3d> points) {
-        Vec3d first = points.get(0);
-        Vec3d groupMin = points.stream().reduce(first, Vec3d::min);
-        Vec3d groupMax = points.stream().reduce(first, Vec3d::max);
-        Vec3d center = groupMax.add(groupMin).scale(0.5);
+    public static ModelGroup buildGroup(String name, int start, int faceEnd, float[] posLookup, int[] pointIdx, int pointCnt) {
+        // Vec3d first = points.get(0);
+        int first = pointIdx[0] * 3;
+        double minX = posLookup[first], minY = posLookup[first + 1], minZ = posLookup[first + 2];
+        double maxX = minX, maxY = minY, maxZ = minZ;
+        for (int i = 0; i < pointCnt; i++) {
+            int b = pointIdx[i] * 3;
+            double x = posLookup[b], y = posLookup[b + 1], z = posLookup[b + 2];
+            minX = Math.min(minX, x); minY = Math.min(minY, y); minZ = Math.min(minZ, z);
+            maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); maxZ = Math.max(maxZ, z);
+        }
+        Vec3d groupMin = new Vec3d(minX, minY, minZ);
+        Vec3d groupMax = new Vec3d(maxX, maxY, maxZ);
+        double centerX = (maxX + minX) * 0.5, centerY = (maxY + minY) * 0.5, centerZ = (maxZ + minZ) * 0.5;
 
-        Vec3d min = first;
-        Vec3d max = first;
-        // Furthest from center
-        for (Vec3d point : points) {
-            if (max.distanceToSquared(center) < point.distanceToSquared(center)) {
-                max = point;
+        // Vec3d min = first; Vec3d max = first;
+        double maxPtX = posLookup[first], maxPtY = posLookup[first + 1], maxPtZ = posLookup[first + 2];
+        for (int i = 0; i < pointCnt; i++) {
+            // Furthest from center
+            int b = pointIdx[i] * 3;
+            double x = posLookup[b], y = posLookup[b + 1], z = posLookup[b + 2];
+            double maxDx = maxPtX - centerX, maxDy = maxPtY - centerY, maxDz = maxPtZ - centerZ;
+            double ptDx = x - centerX, ptDy = y - centerY, ptDz = z - centerZ;
+            if (maxDx * maxDx + maxDy * maxDy + maxDz * maxDz < ptDx * ptDx + ptDy * ptDy + ptDz * ptDz) {
+                maxPtX = x; maxPtY = y; maxPtZ = z;
             }
         }
-        // Furthest from max
-        for (Vec3d point : points) {
-            if (min.distanceToSquared(max) < point.distanceToSquared(max)) {
-                min = point;
+
+        double minPtX = posLookup[first], minPtY = posLookup[first + 1], minPtZ = posLookup[first + 2];
+        for (int i = 0; i < pointCnt; i++) {
+            // Furthest from max
+            int b = pointIdx[i] * 3;
+            double x = posLookup[b], y = posLookup[b + 1], z = posLookup[b + 2];
+            double minDx = minPtX - maxPtX, minDy = minPtY - maxPtY, minDz = minPtZ - maxPtZ;
+            double ptDx = x - maxPtX, ptDy = y - maxPtY, ptDz = z - maxPtZ;
+            if (minDx * minDx + minDy * minDy + minDz * minDz < ptDx * ptDx + ptDy * ptDy + ptDz * ptDz) {
+                minPtX = x; minPtY = y; minPtZ = z;
             }
         }
-        Vec3d finalMin = min.lengthSquared() < max.lengthSquared() ? min : max;
-        Vec3d finalMax = min.lengthSquared() < max.lengthSquared() ? max : min;
-        List<Vec3d> minG = points.stream()
-                                 .filter(p -> p.distanceToSquared(finalMin) < p.distanceToSquared(finalMax))
-                                 .collect(Collectors.toList());
-        List<Vec3d> maxG = points.stream()
-                                 .filter(p -> p.distanceToSquared(finalMin) > p.distanceToSquared(finalMax))
-                                 .collect(Collectors.toList());
+
+        // Vec3d finalMin = min.lengthSquared() < max.lengthSquared() ? min : max;
+        // Vec3d finalMax = min.lengthSquared() < max.lengthSquared() ? max : min;
+        double minLen = minPtX * minPtX + minPtY * minPtY + minPtZ * minPtZ;
+        double maxLen = maxPtX * maxPtX + maxPtY * maxPtY + maxPtZ * maxPtZ;
+        if (minLen < maxLen) {
+            minX = minPtX; minY = minPtY; minZ = minPtZ;
+            maxX = maxPtX; maxY = maxPtY; maxZ = maxPtZ;
+        } else {
+            minX = maxPtX; minY = maxPtY; minZ = maxPtZ;
+            maxX = minPtX; maxY = minPtY; maxZ = minPtZ;
+        }
+
+        // Calculate minG/maxG
+        double minSumX = 0, minSumY = 0, minSumZ = 0;
+        double maxSumX = 0, maxSumY = 0, maxSumZ = 0;
+        int minCount = 0, maxCount = 0;
+        for (int i = 0; i < pointCnt; i++) {
+            int b = pointIdx[i] * 3;
+            double x = posLookup[b], y = posLookup[b + 1], z = posLookup[b + 2];
+            double minDx = x - minX, minDy = y - minY, minDz = z - minZ;
+            double maxDx = x - maxX, maxDy = y - maxY, maxDz = z - maxZ;
+            double dMin = minDx * minDx + minDy * minDy + minDz * minDz;
+            double dMax = maxDx * maxDx + maxDy * maxDy + maxDz * maxDz;
+            if (dMin < dMax) {
+                minSumX += x; minSumY += y; minSumZ += z; minCount++;
+            } else if (dMin > dMax) {
+                maxSumX += x; maxSumY += y; maxSumZ += z; maxCount++;
+            }
+        }
+
         Vec3d normal = new Vec3d(0, 0, 1);
-        if (!minG.isEmpty() && !maxG.isEmpty()) {
-            Vec3d minN = minG.stream().reduce(Vec3d.ZERO, Vec3d::add).scale(1d / minG.size());
-            Vec3d maxN = maxG.stream().reduce(Vec3d.ZERO, Vec3d::add).scale(1d / maxG.size());
+        if (minCount > 0 && maxCount > 0) {
+            double mn = 1d / minCount, ma = 1d / maxCount;
+            Vec3d minN = new Vec3d(minSumX * mn, minSumY * mn, minSumZ * mn);
+            Vec3d maxN = new Vec3d(maxSumX * ma, maxSumY * ma, maxSumZ * ma);
             normal = maxN.subtract(minN).normalize();
         }
 
