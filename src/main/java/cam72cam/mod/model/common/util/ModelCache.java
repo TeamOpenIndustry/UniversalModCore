@@ -137,6 +137,11 @@ public class ModelCache implements AutoCloseable {
             }
             result.put(variant, lodMap);
         }
+        // One clear per channel
+        SimpleModelBuilder builder = cache.getIntermediary();
+        if (builder != null) {
+            builder.getRepacker().clearCache();
+        }
         return result;
     }
 
