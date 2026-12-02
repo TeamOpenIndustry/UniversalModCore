@@ -1,5 +1,6 @@
 package cam72cam.mod.model.common.mesh;
 
+import cam72cam.mod.Config;
 import cam72cam.mod.model.common.material.Material;
 import cam72cam.mod.model.common.material.TextureRepacker;
 import cam72cam.mod.model.common.util.FaceUtils;
@@ -252,8 +253,11 @@ public class SimpleModelBuilder implements IModelBuilder {
 
         // Build the texture atlas, uv conversion are done later in build() to avoid large arrays
         Set<Material> used = new HashSet<>();
-        for (int i : usedMaterials) {
-            used.add(materials.get(i));
+        if (Config.getMaxTextureSize() > 0) {
+            // Only pack texture on client and leave empty collection for repacker on server
+            for (int i : usedMaterials) {
+                used.add(materials.get(i));
+            }
         }
         repacker = new TextureRepacker(this, used, variants);
 
@@ -341,8 +345,12 @@ public class SimpleModelBuilder implements IModelBuilder {
                         // Converted into atlas space on the fly, with 0.5 as fallback if missing
                         float u = uvIdx >= 0 ? uvIndices.get(uvIdx * 2) : 0.5f;
                         float v = uvIdx >= 0 ? uvIndices.get(uvIdx * 2 + 1) : 0.5f;
-                        fb.put(base + uvOff, converter.convertU(u - offU));
-                        fb.put(base + uvOff + 1, converter.convertV(v - offV));
+                        if (converter != null) {
+                            u = converter.convertU(u - offU);
+                            v = converter.convertV(v - offV);
+                        }
+                        fb.put(base + uvOff, u);
+                        fb.put(base + uvOff + 1, v);
                     }
 
                     if (colorOff != -1) {
