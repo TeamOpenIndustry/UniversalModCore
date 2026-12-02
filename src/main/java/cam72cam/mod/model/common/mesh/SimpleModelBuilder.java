@@ -44,7 +44,10 @@ public class SimpleModelBuilder implements IModelBuilder {
     private TextureRepacker repacker;
 
     private final List<String> groupNames = new ArrayList<>();
+    // Start face of each group in declaration order plus 1 trailing sentinel to make the range left-closed/right-open
     private final IntArrayList groupStartFaces = new IntArrayList();
+    // Target group indices sorted by name, for build() to read when building actual VBO
+    private int[] groupOrder = new int[0];
     private boolean smoothShading;
 
     private final LinkedHashMap<String, ModelGroup> groups = new LinkedHashMap<>();
@@ -174,61 +177,44 @@ public class SimpleModelBuilder implements IModelBuilder {
         checkUnfinished();
 
         int triCount = faceBuffer.size() / 9;
+        int groupCount = groupNames.size();
 
-        // Reorder faces by group name so that vertex order matches name order
-        {
-            int[] order = new int[groupNames.size()];
-            for (int i = 0; i < order.length; i++) {
-                order[i] = i;
-            }
-            IntArrays.quickSort(order, new AbstractIntComparator() {
-                @Override
-                public int compare(int a, int b) {
-                    return groupNames.get(a).compareTo(groupNames.get(b));
-                }
-            });
-
-            int[] srcFaces = faceBuffer.raw();
-            int[] srcMat = materialByFace.raw();
-            int[] sortedFaces = new int[faceBuffer.size()];
-            int[] sortedMat = new int[materialByFace.size()];
-            List<String> sortedNames = new ArrayList<>(groupNames.size());
-            IntArrayList sortedStarts = new IntArrayList(groupNames.size());
-            int curr = 0;
-            for (int gi : order) {
-                int start = groupStartFaces.getInt(gi);
-                int end = gi + 1 < groupStartFaces.size() ? groupStartFaces.getInt(gi + 1) : triCount;
-                int triLen = end - start;
-                System.arraycopy(srcFaces, start * 9, sortedFaces, curr * 9, triLen * 9);
-                System.arraycopy(srcMat, start, sortedMat, curr, triLen);
-                sortedNames.add(groupNames.get(gi));
-                sortedStarts.add(curr);
-                curr += triLen;
-            }
-            faceBuffer = Buffers.IntBuffer.wrap(sortedFaces);
-            materialByFace = Buffers.IntBuffer.wrap(sortedMat);
-            groupNames.clear();
-            groupNames.addAll(sortedNames);
-            groupStartFaces.clear();
-            groupStartFaces.addAll(sortedStarts);
+        // Sentinel so every group's source range is [starts[i], starts[i + 1])
+        groupStartFaces.add(triCount);
+        int[] order = new int[groupCount];
+        for (int i = 0; i < groupCount; i++) {
+            order[i] = i;
         }
+        IntArrays.quickSort(order, new AbstractIntComparator() {
+            @Override
+            public int compare(int a, int b) {
+                return groupNames.get(a).compareTo(groupNames.get(b));
+            }
+        });
+        groupOrder = order;
 
         // Build groups data
         BitSet usedVerts = new BitSet(posIndices.size() / 3);
         float[] positions = posIndices.raw();
         int[] pointIdx = new int[posIndices.size() / 3]; // reused, valid range is [0, pointCount)
-        for (int i = 0; i < groupNames.size(); i++) {
-            int start = groupStartFaces.getInt(i);
-            int end = (i + 1 < groupStartFaces.size() ? groupStartFaces.getInt(i + 1) : triCount) - 1;
 
-            if (start > end) {
+        // Walk groups in name order. Bounds are computed from the source (not yet reordered) faces,
+        // while each group stores the contiguous range build() will place it at.
+        int newStart = 0;
+        for (int i = 0; i < groupCount; i++) {
+            int groupIdx = groupOrder[i];
+            int srcStart = groupStartFaces.getInt(groupIdx);
+            int srcEnd = groupStartFaces.getInt(groupIdx + 1); // exclusive
+            int count = srcEnd - srcStart;
+
+            if (count <= 0) {
                 //Skip empty groups
                 continue;
             }
 
             int pointCnt = 0;
             usedVerts.clear();
-            for (int tri = start; tri <= end; tri++) {
+            for (int tri = srcStart; tri < srcEnd; tri++) {
                 int idx = tri * 9;
 
                 // De-duplicated vertex data for group building
@@ -259,7 +245,9 @@ public class SimpleModelBuilder implements IModelBuilder {
                     mat.copiesOnV = Math.max(mat.copiesOnV, (int) Math.ceil(vmaxV - offV));
                 }
             }
-            groups.put(groupNames.get(i), ModelGroup.buildGroup(groupNames.get(i), start, end, positions, pointIdx, pointCnt));
+            String name = groupNames.get(groupIdx);
+            groups.put(name, ModelGroup.buildGroup(name, newStart, newStart + count - 1, positions, pointIdx, pointCnt));
+            newStart += count;
         }
 
         // Build the texture atlas, uv conversion are done later in build() to avoid large arrays
@@ -301,92 +289,100 @@ public class SimpleModelBuilder implements IModelBuilder {
         int colorOff = layout.getOffset(VAOLayout.Usage.COLOR);
         int normalOff = layout.getOffset(VAOLayout.Usage.NORMAL);
 
-        for (int tri = 0; tri < triCount; tri++) {
-            int b = tri * 9;
-            int posIdx0 = faceBuffer.get(b);
-            int posIdx1 = faceBuffer.get(b + 3);
-            int posIdx2 = faceBuffer.get(b + 6);
+        // Emit faces in the final (name-sorted) group order into the VBO
+        int outputPtr = 0;
+        for (int gi : groupOrder) {
+            int srcStart = groupStartFaces.getInt(gi);
+            int srcEnd = groupStartFaces.getInt(gi + 1); // exclusive
+            for (int tri = srcStart; tri < srcEnd; tri++) {
+                int b = tri * 9;
+                int posIdx0 = faceBuffer.get(b);
+                int posIdx1 = faceBuffer.get(b + 3);
+                int posIdx2 = faceBuffer.get(b + 6);
 
-            float paX = posIndices.get(posIdx0 * 3), paY = posIndices.get(posIdx0 * 3 + 1), paZ = posIndices.get(posIdx0 * 3 + 2);
-            float pbX = posIndices.get(posIdx1 * 3), pbY = posIndices.get(posIdx1 * 3 + 1), pbZ = posIndices.get(posIdx1 * 3 + 2);
-            float pcX = posIndices.get(posIdx2 * 3), pcY = posIndices.get(posIdx2 * 3 + 1), pcZ = posIndices.get(posIdx2 * 3 + 2);
+                float paX = posIndices.get(posIdx0 * 3), paY = posIndices.get(posIdx0 * 3 + 1), paZ = posIndices.get(posIdx0 * 3 + 2);
+                float pbX = posIndices.get(posIdx1 * 3), pbY = posIndices.get(posIdx1 * 3 + 1), pbZ = posIndices.get(posIdx1 * 3 + 2);
+                float pcX = posIndices.get(posIdx2 * 3), pcY = posIndices.get(posIdx2 * 3 + 1), pcZ = posIndices.get(posIdx2 * 3 + 2);
 
-            Material mat = materials.get(materialByFace.get(tri));
+                Material mat = materials.get(materialByFace.get(tri));
 
-            // Transform atlas UV
-            TextureRepacker.UVConverter converter = null;
-            int offU = 0;
-            int offV = 0;
-            if (uvOff != -1) {
-                converter = repacker.converters.get(mat.name);
-                int uIdx0 = faceBuffer.get(b + 1);
-                int uIdx1 = faceBuffer.get(b + 3 + 1);
-                int uIdx2 = faceBuffer.get(b + 6 + 1);
-                if (uIdx0 >= 0 && uIdx1 >= 0 && uIdx2 >= 0) {
-                    offU = (int) Math.floor(Math.min(uvIndices.get(uIdx0 * 2), Math.min(uvIndices.get(uIdx1 * 2), uvIndices.get(uIdx2 * 2))));
-                    offV = (int) Math.floor(Math.min(uvIndices.get(uIdx0 * 2 + 1), Math.min(uvIndices.get(uIdx1 * 2 + 1), uvIndices.get(uIdx2 * 2 + 1))));
-                }
-            }
-
-            for (int k = 0; k < 3; k++) {
-                int vert = tri * 3 + k;
-                int base = vert * strideF;
-
-                float pX = k == 0 ? paX : (k == 1 ? pbX : pcX);
-                float pY = k == 0 ? paY : (k == 1 ? pbY : pcY);
-                float pZ = k == 0 ? paZ : (k == 1 ? pbZ : pcZ);
-
-                int uvIdx = faceBuffer.get(b + k * 3 + 1);
-                int nrmIdx = faceBuffer.get(b + k * 3 + 2);
-
-                fb.put(base + posOff, pX);
-                fb.put(base + posOff + 1, pY);
-                fb.put(base + posOff + 2, pZ);
-
+                // Transform atlas UV
+                TextureRepacker.UVConverter converter = null;
+                int offU = 0;
+                int offV = 0;
                 if (uvOff != -1) {
-                    // Converted into atlas space on the fly, with 0.5 as fallback if missing
-                    float u = uvIdx >= 0 ? uvIndices.get(uvIdx * 2) : 0.5f;
-                    float v = uvIdx >= 0 ? uvIndices.get(uvIdx * 2 + 1) : 0.5f;
-                    fb.put(base + uvOff, converter.convertU(u - offU));
-                    fb.put(base + uvOff + 1, converter.convertV(v - offV));
-                }
-
-                if (colorOff != -1) {
-                    // Vertex color carries the material color; color-only materials draw a white
-                    // albedo slot so the color shows through directly (no double-application)
-                    fb.put(base + colorOff, mat.r);
-                    fb.put(base + colorOff + 1, mat.g);
-                    fb.put(base + colorOff + 2, mat.b);
-                    fb.put(base + colorOff + 3, mat.a);
-                }
-
-                if (normalOff != -1) {
-                    if (nrmIdx >= 0) {
-                        fb.put(base + normalOff, normIndices.get(nrmIdx * 3));
-                        fb.put(base + normalOff + 1, normIndices.get(nrmIdx * 3 + 1));
-                        fb.put(base + normalOff + 2, normIndices.get(nrmIdx * 3 + 2));
-                    } else {
-                        // Generate normal
-                        // pb.subtract(pa).crossProduct(pc.subtract(pa)).normalize()
-                        float abX = pbX - paX, abY = pbY - paY, abZ = pbZ - paZ;
-                        float acX = pcX - paX, acY = pcY - paY, acZ = pcZ - paZ;
-                        float nx = abY * acZ - abZ * acY, ny = abZ * acX - abX * acZ, nz = abX * acY - abY * acX;
-                        double lenSqr = nx * nx + ny * ny + nz * nz;
-                        if (lenSqr < 1e-8) {
-                            nx = 0;
-                            ny = 0;
-                            nz = 0;
-                        } else {
-                            double inv = 1 / Math.sqrt(lenSqr);
-                            nx = (float) (nx * inv);
-                            ny = (float) (ny * inv);
-                            nz = (float) (nz * inv);
-                        }
-                        fb.put(base + normalOff, nx);
-                        fb.put(base + normalOff + 1, ny);
-                        fb.put(base + normalOff + 2, nz);
+                    converter = repacker.converters.get(mat.name);
+                    int uIdx0 = faceBuffer.get(b + 1);
+                    int uIdx1 = faceBuffer.get(b + 3 + 1);
+                    int uIdx2 = faceBuffer.get(b + 6 + 1);
+                    if (uIdx0 >= 0 && uIdx1 >= 0 && uIdx2 >= 0) {
+                        offU = (int) Math.floor(Math.min(uvIndices.get(uIdx0 * 2), Math.min(uvIndices.get(uIdx1 * 2), uvIndices.get(uIdx2 * 2))));
+                        offV = (int) Math.floor(Math.min(uvIndices.get(uIdx0 * 2 + 1), Math.min(uvIndices.get(uIdx1 * 2 + 1), uvIndices.get(uIdx2 * 2 + 1))));
                     }
                 }
+
+                for (int k = 0; k < 3; k++) {
+                    // Output slot follows the reordered group layout
+                    int vert = outputPtr * 3 + k;
+                    int base = vert * strideF;
+
+                    float pX = k == 0 ? paX : (k == 1 ? pbX : pcX);
+                    float pY = k == 0 ? paY : (k == 1 ? pbY : pcY);
+                    float pZ = k == 0 ? paZ : (k == 1 ? pbZ : pcZ);
+
+                    int uvIdx = faceBuffer.get(b + k * 3 + 1);
+                    int nrmIdx = faceBuffer.get(b + k * 3 + 2);
+
+                    fb.put(base + posOff, pX);
+                    fb.put(base + posOff + 1, pY);
+                    fb.put(base + posOff + 2, pZ);
+
+                    if (uvOff != -1) {
+                        // Converted into atlas space on the fly, with 0.5 as fallback if missing
+                        float u = uvIdx >= 0 ? uvIndices.get(uvIdx * 2) : 0.5f;
+                        float v = uvIdx >= 0 ? uvIndices.get(uvIdx * 2 + 1) : 0.5f;
+                        fb.put(base + uvOff, converter.convertU(u - offU));
+                        fb.put(base + uvOff + 1, converter.convertV(v - offV));
+                    }
+
+                    if (colorOff != -1) {
+                        // Vertex color carries the material color; color-only materials draw a white
+                        // albedo slot so the color shows through directly (no double-application)
+                        fb.put(base + colorOff, mat.r);
+                        fb.put(base + colorOff + 1, mat.g);
+                        fb.put(base + colorOff + 2, mat.b);
+                        fb.put(base + colorOff + 3, mat.a);
+                    }
+
+                    if (normalOff != -1) {
+                        if (nrmIdx >= 0) {
+                            fb.put(base + normalOff, normIndices.get(nrmIdx * 3));
+                            fb.put(base + normalOff + 1, normIndices.get(nrmIdx * 3 + 1));
+                            fb.put(base + normalOff + 2, normIndices.get(nrmIdx * 3 + 2));
+                        } else {
+                            // Generate normal
+                            // pb.subtract(pa).crossProduct(pc.subtract(pa)).normalize()
+                            float abX = pbX - paX, abY = pbY - paY, abZ = pbZ - paZ;
+                            float acX = pcX - paX, acY = pcY - paY, acZ = pcZ - paZ;
+                            float nx = abY * acZ - abZ * acY, ny = abZ * acX - abX * acZ, nz = abX * acY - abY * acX;
+                            double lenSqr = nx * nx + ny * ny + nz * nz;
+                            if (lenSqr < 1e-8) {
+                                nx = 0;
+                                ny = 0;
+                                nz = 0;
+                            } else {
+                                double inv = 1 / Math.sqrt(lenSqr);
+                                nx = (float) (nx * inv);
+                                ny = (float) (ny * inv);
+                                nz = (float) (nz * inv);
+                            }
+                            fb.put(base + normalOff, nx);
+                            fb.put(base + normalOff + 1, ny);
+                            fb.put(base + normalOff + 2, nz);
+                        }
+                    }
+                }
+                outputPtr++;
             }
         }
 
