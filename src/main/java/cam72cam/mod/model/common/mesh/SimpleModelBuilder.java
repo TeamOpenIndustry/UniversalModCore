@@ -447,14 +447,20 @@ public class SimpleModelBuilder implements IModelBuilder {
                 materialByFace.add(currMaterial);
                 usedMaterials.add(currMaterial);
             } else {
-                float[] positions = new float[vertCount * 3];
-                for (int i = 0; i < buffer.size(); i += 3) {
-                    int p = buffer.get(i);
-                    positions[i] = posIndices.get(p*3);
-                    positions[i+1] = posIndices.get(p*3 + 1);
-                    positions[i+2] = posIndices.get(p*3 + 2);
+                int[] indices;
+                if (vertCount == 4) {
+                    // 0/3/6/9 hold the four position indices of the quad.
+                    indices = FaceUtils.triangulateQuad(posIndices.raw(), buffer.get(0), buffer.get(3), buffer.get(6), buffer.get(9));
+                } else {
+                    float[] positions = new float[vertCount * 3];
+                    for (int i = 0; i < buffer.size(); i += 3) {
+                        int p = buffer.get(i);
+                        positions[i] = posIndices.get(p*3);
+                        positions[i+1] = posIndices.get(p*3 + 1);
+                        positions[i+2] = posIndices.get(p*3 + 2);
+                    }
+                    indices = FaceUtils.triangulatePolygon(positions);
                 }
-                int[] indices = FaceUtils.triangulate(positions);
 
                 // materialByFace is one entry per triangle, so add it once per 3 vertices
                 for (int t = 0; t < indices.length; t += 3) {
