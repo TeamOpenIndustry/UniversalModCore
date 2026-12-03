@@ -193,6 +193,15 @@ public class Model {
         return vboSupplier.get();
     }
 
+    /**
+     * @return the supplier backing {@link #getVboData()}.
+     * <p>
+     * This effectively prevents callers directly capture the whole model in lambdas.
+     */
+    public Supplier<float[]> getVboSupplier() {
+        return vboSupplier;
+    }
+
     /** @return albedo texture sheets, keyed by variant name then LOD size */
     public Map<String, NavigableMap<Integer, OBJTextureSheet>> getTextures() {
         return textures;
