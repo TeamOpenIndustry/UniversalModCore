@@ -12,7 +12,7 @@ public class ModelGroup {
     public final int faceStart;
     public final int faceEnd;
 
-    private final Supplier<Pair<Vec3d, Vec3d>> bounds;
+    private Supplier<Pair<Vec3d, Vec3d>> bounds;
     private Vec3d min;
     private Vec3d max;
 
@@ -51,6 +51,7 @@ public class ModelGroup {
     public Vec3d min() {
         if (min == null) {
             Pair<Vec3d, Vec3d> pair = bounds.get();
+            bounds = null;
             min = pair.getLeft();
             max = pair.getRight();
         }
@@ -61,6 +62,7 @@ public class ModelGroup {
     public Vec3d max() {
         if (max == null) {
             Pair<Vec3d, Vec3d> pair = bounds.get();
+            bounds = null;
             min = pair.getLeft();
             max = pair.getRight();
         }

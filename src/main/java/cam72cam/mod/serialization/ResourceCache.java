@@ -220,6 +220,10 @@ public class ResourceCache<T> {
         return hasher.hashBytes(bytes).toString();
     }
 
+    public T getIntermediary() {
+        return intermediary;
+    }
+
     public static class GenericByteBuffer {
         private final ByteBuffer buffer;
 

@@ -29,15 +29,16 @@ public class ImageUtils {
 
 
     public static byte[] toRGBA(BufferedImage image) {
-        long start = System.currentTimeMillis();
         int width = image.getWidth();
         int height = image.getHeight();
 
-        // Standard ARGB images expose their backing int[] directly; read it without copy.
+        boolean isFastOpaque = false;
         int[] pixels;
         DataBuffer buffer = image.getRaster().getDataBuffer();
-        if (image.getType() == BufferedImage.TYPE_INT_ARGB && buffer instanceof DataBufferInt) {
+        if ((image.getType() == BufferedImage.TYPE_INT_ARGB || image.getType() == BufferedImage.TYPE_INT_RGB)
+            && buffer instanceof DataBufferInt) {
             pixels = ((DataBufferInt) buffer).getData();
+            isFastOpaque = image.getType() == BufferedImage.TYPE_INT_RGB;
         } else {
             pixels = new int[width * height];
             image.getRGB(0, 0, width, height, pixels, 0, width);
@@ -50,7 +51,7 @@ public class ImageUtils {
             rgba[j] = (byte) (c_argb >> 16);
             rgba[j + 1] = (byte) (c_argb >> 8);
             rgba[j + 2] = (byte) c_argb;
-            rgba[j + 3] = (byte) (c_argb >> 24);
+            rgba[j + 3] = (byte) (isFastOpaque ? 255 : c_argb >> 24);
         }
         return rgba;
     }
