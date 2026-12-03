@@ -1,5 +1,6 @@
 package cam72cam.mod.model.common.util;
 
+import cam72cam.mod.ModCore;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -20,17 +21,19 @@ public class FaceUtils {
     };
 
     /**
-     * Triangulates the given polygon vertices using the ear-cut method.
+     * Triangulates the given polygon vertices using the ear-clipping method.
      *
      * @param vertices Ordered polygon vertices, 3 per face
      * @return Triangulated indices, 3 per face
      */
-    public static int[] triangulate(float[] vertices) {
+    public static int[] triangulatePolygon(float[] vertices) {
         int n = vertices.length / 3;
         if (n < 3) {
             return EMPTY;
         } else if (n == 3) {
             return TRIANGLE;
+        } else if (n == 4) {
+            ModCore.warn("Please use the quad-specified variant triangulateQuad instead of this method!");
         }
 
         // Newell normal, follows the vertex winding so the dot-product side tests stay consistent
@@ -42,10 +45,6 @@ public class FaceUtils {
             float bx = vertices[bIdx], by = vertices[bIdx + 1], bz = vertices[bIdx + 2];
             //normal.add(new Vec3d((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)))
             nx += (ay - by) * (az + bz); ny += (az - bz) * (ax + bx); nz += (ax - bx) * (ay + by);
-        }
-
-        if (n == 4) {
-            return parseQuad(nx, ny, nz, vertices);
         }
 
         // An n-gon yields exactly (n - 2) triangles (3 indices each); size to avoid regrowth
@@ -130,17 +129,36 @@ public class FaceUtils {
         return result.array();
     }
 
-    private static int[] parseQuad(float nx, float ny, float nz, float[] v) {
-        for (int i = 0; i < 4; i++) {
-            int p = ((i + 3) & 3) * 3, c = i * 3, nxt = ((i + 1) & 3) * 3;
-            float abX = v[c] - v[p], abY = v[c + 1] - v[p + 1], abZ = v[c + 2] - v[p + 2];
-            float bcX = v[nxt] - v[c], bcY = v[nxt + 1] - v[c + 1], bcZ = v[nxt + 2] - v[c + 2];
-            float dot = (abY * bcZ - abZ * bcY) * nx + (abZ * bcX - abX * bcZ) * ny + (abX * bcY - abY * bcX) * nz;
-            if (dot <= 0) {
-                return QUADS[i];
-            }
-        }
-        //Fallback to legacy behavior
+    /**
+     * Fast path for triangulating quads without copying the quad's vertices into a temporary float array.
+     */
+    public static int[] triangulateQuad(float[] positions, int i0, int i1, int i2, int i3) {
+        float x0 = positions[i0 * 3], y0 = positions[i0 * 3 + 1], z0 = positions[i0 * 3 + 2];
+        float x1 = positions[i1 * 3], y1 = positions[i1 * 3 + 1], z1 = positions[i1 * 3 + 2];
+        float x2 = positions[i2 * 3], y2 = positions[i2 * 3 + 1], z2 = positions[i2 * 3 + 2];
+        float x3 = positions[i3 * 3], y3 = positions[i3 * 3 + 1], z3 = positions[i3 * 3 + 2];
+
+        // Newell normal over the quad, following the vertex winding
+        float nx = (y0 - y1) * (z0 + z1) + (y1 - y2) * (z1 + z2) + (y2 - y3) * (z2 + z3) + (y3 - y0) * (z3 + z0);
+        float ny = (z0 - z1) * (x0 + x1) + (z1 - z2) * (x1 + x2) + (z2 - z3) * (x2 + x3) + (z3 - z0) * (x3 + x0);
+        float nz = (x0 - x1) * (y0 + y1) + (x1 - x2) * (y1 + y2) + (x2 - x3) * (y2 + y3) + (x3 - x0) * (y3 + y0);
+
+        // Split along the diagonal opposite the first concave corner
+        if (isConcave(x3, y3, z3, x0, y0, z0, x1, y1, z1, nx, ny, nz)) return QUADS[0];
+        if (isConcave(x0, y0, z0, x1, y1, z1, x2, y2, z2, nx, ny, nz)) return QUADS[1];
+        if (isConcave(x1, y1, z1, x2, y2, z2, x3, y3, z3, nx, ny, nz)) return QUADS[2];
+        if (isConcave(x2, y2, z2, x3, y3, z3, x0, y0, z0, nx, ny, nz)) return QUADS[3];
         return QUADS[0];
+    }
+
+    /**
+     * @return Whether the corner {@code c} between {@code p} and {@code q} is concave for the given normal.
+     */
+    private static boolean isConcave(float px, float py, float pz, float cx, float cy, float cz,
+                                     float qx, float qy, float qz, float nX, float nY, float nZ) {
+        float abX = cx - px, abY = cy - py, abZ = cz - pz;
+        float bcX = qx - cx, bcY = qy - cy, bcZ = qz - cz;
+        float dot = (abY * bcZ - abZ * bcY) * nX + (abZ * bcX - abX * bcZ) * nY + (abX * bcY - abY * bcX) * nZ;
+        return dot <= 0;
     }
 }
