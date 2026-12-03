@@ -4,6 +4,7 @@ import cam72cam.mod.Config;
 import cam72cam.mod.ModCore;
 import cam72cam.mod.model.common.mesh.IModelBuilder;
 import cam72cam.mod.model.common.util.ImageUtils;
+import cam72cam.mod.model.common.util.MalformedModelException;
 import cam72cam.mod.resource.Identifier;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.tuple.Pair;
@@ -188,7 +189,7 @@ public class TextureRepacker {
                     image = getCachedImage(path, variant);
                     if (image == null && isFatal) {
                         // Only the albedo channel is fatal; missing specular/normal is silent.
-                        throw new RuntimeException("Missing texture: " + path);
+                        throw new MalformedModelException("Missing texture: " + path);
                     }
                 }
             }
