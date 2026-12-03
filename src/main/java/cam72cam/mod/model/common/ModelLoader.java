@@ -1,6 +1,7 @@
 package cam72cam.mod.model.common;
 
 import cam72cam.mod.Config;
+import cam72cam.mod.model.common.format.MQOParser;
 import cam72cam.mod.model.common.format.OBJParser;
 import cam72cam.mod.model.common.format.Parser;
 import cam72cam.mod.model.common.mesh.Model;
@@ -17,12 +18,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Entry point for the UMC model framework.
- *
- * <p>To support a new model format, register a {@link Parser} with {@link #registerFormat}.
- * OBJ support self-registers via {@code cam72cam.mod.model.common.format.OBJParser}.</p>
- *
- * <p>Typical usage:</p>
+ * Entry point for the UMC model framework. <br>
+ * To support a new model format, register a {@link Parser} with {@link #registerFormat}. <br>
+ * Current built-in model formats are:
+ * <ul>
+ *     <li>Wavefront OBJ ({@code .obj})</li>
+ *     <li>Metasequoia Document ({@code .mqo})</li>
+ *     <li>Zipped Metasequoia Document ({@code .mqoz})</li>
+ * </ul>
+ * <br>
+ * Typical usage:
  * <pre>{@code
  * Model model = ModelLoader.load(new Identifier("mymod:models/thing.obj"));
  * try (ModelRenderer.Binding binding =
@@ -36,6 +41,8 @@ public class ModelLoader {
 
     static {
         ModelLoader.registerFormat(OBJParser.EXTENSION, OBJParser::parse);
+        ModelLoader.registerFormat(MQOParser.EXTENSION, MQOParser::parse);
+        ModelLoader.registerFormat(MQOParser.ZIP_EXTENSION, MQOParser::parseMqoz);
     }
 
     /**
@@ -88,7 +95,7 @@ public class ModelLoader {
             throw new RuntimeException("Unknown model format: " + extName);
         }
         ModelCache cache = null;
-        Model result = null;
+        Model result;
         String hash = null;
         try {
             cache = new ModelCache(modelLoc, scale, variants, lodValues, parser);
