@@ -125,23 +125,33 @@ public class ModelCache implements AutoCloseable {
             // TreeMap keeps LOD sizes sorted so ModelConfig can use floorEntry/lastEntry
             NavigableMap<Integer, OBJTextureSheet> lodMap = new TreeMap<>();
             lodMap.put(texSize, new OBJTextureSheet(textureWidth, textureHeight,
-                                                    cache.getResource(variant + suffix + ".rgba", bm -> getTextureBytes(bm, variant, suffix, null)),
+                                                    cache.getResource(variant + suffix + ".rgba", bm -> ModelCache.getTextureBytes(bm, variant, suffix, null)),
                                                     cacheSeconds));
             for (Integer lodValue : lodValues) {
                 if (lodValue < texSize) {
                     Pair<Integer, Integer> size = scaleSize(textureWidth, textureHeight, lodValue);
                     lodMap.put(lodValue, new OBJTextureSheet(size.getLeft(), size.getRight(),
-                            cache.getResource(variant + "_" + lodValue + suffix + ".rgba", bm -> getTextureBytes(bm, variant, suffix, lodValue)),
+                            cache.getResource(variant + "_" + lodValue + suffix + ".rgba", bm -> ModelCache.getTextureBytes(bm, variant, suffix, lodValue)),
                             cacheSeconds));
                 }
             }
             result.put(variant, lodMap);
         }
+        // One clear per channel
+        SimpleModelBuilder builder = cache.getIntermediary();
+        if (builder != null) {
+            builder.getRepacker().clearCache();
+        }
         return result;
     }
 
-    /** Generates (on cache miss) the RGBA bytes for a texture sheet; {@code lod} is null for the full-size sheet. */
-    private GenericByteBuffer getTextureBytes(SimpleModelBuilder builder, String variant, String suffix, Integer lod) {
+     /**
+      * Generates (on cache miss) the RGBA bytes for a texture sheet.
+      * <p>
+      * {@code lod} is null for the full-size sheet.
+      * */
+    private static GenericByteBuffer getTextureBytes(SimpleModelBuilder builder, String variant, String suffix, Integer lod) {
+        Identifier modelLoc = builder.getModelLoc();
         TextureRepacker repacker = builder.getRepacker();
         Supplier<BufferedImage> source;
         switch (suffix) {
