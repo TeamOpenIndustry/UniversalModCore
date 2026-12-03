@@ -104,7 +104,7 @@ public class SimpleModelBuilder implements IModelBuilder {
     public int addIndexedVert(float x, float y, float z) {
         checkUnfinished();
         if (Float.isNaN(x) || Float.isNaN(y) || Float.isNaN(z)) {
-            throw new MalformedModelException(String.format("Model %s contain NaN values in position definition", modelLoc.toString()));
+            throw new MalformedModelException("Model %s contain NaN values in position definition", modelLoc.toString());
         }
         int index = posIndices.size() / 3;
         posIndices.add((float) (x * scale));
@@ -117,7 +117,7 @@ public class SimpleModelBuilder implements IModelBuilder {
     public int addIndexedUv(float u, float v) {
         checkUnfinished();
         if (Float.isNaN(u) || Float.isNaN(v)) {
-            throw new MalformedModelException(String.format("Model %s contain NaN values in uv definition", modelLoc.toString()));
+            throw new MalformedModelException("Model %s contain NaN values in uv definition", modelLoc.toString());
         }
         int index = uvIndices.size() / 2;
         uvIndices.add(u);
@@ -129,7 +129,7 @@ public class SimpleModelBuilder implements IModelBuilder {
     public int addIndexedNormal(float nx, float ny, float nz) {
         checkUnfinished();
         if (Float.isNaN(nx) || Float.isNaN(ny) || Float.isNaN(nz)) {
-            throw new MalformedModelException(String.format("Model %s contain NaN values in normal definition", modelLoc.toString()));
+            throw new MalformedModelException("Model %s contain NaN values in normal definition", modelLoc.toString());
         }
         // Normalize
         double lengthSq = nx * nx + ny * ny + nz * nz;
