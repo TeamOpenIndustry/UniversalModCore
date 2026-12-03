@@ -9,12 +9,10 @@ import cam72cam.mod.render.opengl.VBO;
 import cam72cam.mod.util.With;
 import org.lwjgl.opengl.GL11;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.*;
+import java.lang.ref.WeakReference;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * GPU-side renderer (VBO) for a {@link Model}.<br>
@@ -22,18 +20,30 @@ import java.util.function.Consumer;
  * then call one of the {@code enqueue} methods.
  */
 public class ModelRenderer extends VBO {
-    private static final Map<Model, ModelRenderer> renderers = new ConcurrentHashMap<>();
+    private static final Map<Model, ModelRenderer> renderers = new WeakHashMap<>();
     public static final ModelConfig DEFAULT_CONFIG = new ModelConfig();
 
-    public Model model;
+    private final WeakReference<Model> modelRef;
 
     public ModelRenderer(Model model) {
-        super(() -> new VertexBuffer(model.getVboData(), model.getLayout().has(VAOLayout.Usage.NORMAL)), s -> {});
-        this.model = model;
+        super(bufferSupplier(model), s -> {});
+        this.modelRef = new WeakReference<>(model);
+    }
+
+    /**
+     * Builds the VBO data supplier without capturing the {@link Model} itself, so that the cached
+     * renderer (which is held by the static {@code VBO} list) does not keep the model alive.
+     */
+    private static Supplier<VertexBuffer> bufferSupplier(Model model) {
+        Supplier<float[]> vbo = model.getVboSupplier();
+        boolean hasNormal = model.getLayout().has(VAOLayout.Usage.NORMAL);
+        return () -> new VertexBuffer(vbo.get(), hasNormal);
     }
 
     public static ModelRenderer getRendererFor(Model model) {
-        return renderers.computeIfAbsent(model, ModelRenderer::new);
+        synchronized (renderers) {
+            return renderers.computeIfAbsent(model, ModelRenderer::new);
+        }
     }
 
     @Override
@@ -43,7 +53,10 @@ public class ModelRenderer extends VBO {
 
     @Override
     public Binding bind(RenderState state, boolean waitForLoad) {
-        DEFAULT_CONFIG.apply(state, model);
+        Model model = modelRef.get();
+        if (model != null) {
+            DEFAULT_CONFIG.apply(state, model);
+        }
         return new Binding(state, waitForLoad);
     }
 
@@ -52,7 +65,10 @@ public class ModelRenderer extends VBO {
     }
 
     public Binding bind(ModelConfig config, RenderState state, boolean waitForLoad) {
-        config.apply(state, model);
+        Model model = modelRef.get();
+        if (model != null) {
+            config.apply(state, model);
+        }
         return new Binding(state, waitForLoad);
     }
 
@@ -133,6 +149,10 @@ public class ModelRenderer extends VBO {
             if (!isLoaded()) {
                 return;
             }
+            Model model = modelRef.get();
+            if (model == null) {
+                return;
+            }
 
             // Model faces are ordered by group name at build time
             List<String> names = new ArrayList<>(groups);
@@ -169,8 +189,11 @@ public class ModelRenderer extends VBO {
     }
 
     public static void release(Model holder) {
-        if (renderers.containsKey(holder)) {
-            renderers.get(holder).free();
+        synchronized (renderers) {
+            ModelRenderer renderer = renderers.get(holder);
+            if (renderer != null) {
+                renderer.free();
+            }
         }
     }
 
@@ -178,7 +201,12 @@ public class ModelRenderer extends VBO {
     @Override
     public void free() {
         super.free();
-        renderers.remove(model);
-        this.model = null;
+        synchronized (renderers) {
+            Model model = modelRef.get();
+            if (model != null) {
+                renderers.remove(model);
+            }
+        }
+        modelRef.clear();
     }
 }
