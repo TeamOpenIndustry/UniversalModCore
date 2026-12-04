@@ -149,7 +149,8 @@ public class MQOParser {
                     rz = py * sinP + rz * cosP;
                     float bx = rx * cosB - ry * sinB;
                     py = rx * sinB + ry * cosB;
-                    vertexMap.add(builder.addIndexedVert(bx + transX, py + transY, rz + transZ));
+                    // mqo uses centimeter as unit
+                    vertexMap.add(builder.addIndexedVert((bx + transX) / 100, (py + transY) / 100, (rz + transZ) / 100));
                 }
                 continue;
             }
