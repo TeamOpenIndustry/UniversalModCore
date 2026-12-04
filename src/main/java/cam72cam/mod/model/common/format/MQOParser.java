@@ -13,7 +13,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.StringTokenizer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -274,10 +273,10 @@ public class MQOParser {
     }
 
     private static float[] floats(String value) {
-        StringTokenizer tokenizer = new StringTokenizer(value);
-        float[] result = new float[tokenizer.countTokens()];
-        for (int i = 0; i < result.length; i++) {
-            result[i] = Float.parseFloat(tokenizer.nextToken());
+        String[] parts = value.trim().split(" ");
+        float[] result = new float[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            result[i] = Float.parseFloat(parts[i]);
         }
         return result;
     }
