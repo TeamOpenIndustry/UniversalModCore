@@ -1,6 +1,7 @@
 package cam72cam.mod.model.common;
 
 import cam72cam.mod.Config;
+import cam72cam.mod.ModCore;
 import cam72cam.mod.model.common.format.MQOParser;
 import cam72cam.mod.model.common.format.OBJParser;
 import cam72cam.mod.model.common.format.Parser;
@@ -26,7 +27,6 @@ import java.util.Map;
  *     <li>Metasequoia Document ({@code .mqo})</li>
  *     <li>Zipped Metasequoia Document ({@code .mqoz})</li>
  * </ul>
- * <br>
  * Typical usage:
  * <pre>{@code
  * Model model = ModelLoader.load(new Identifier("mymod:models/thing.obj"));
@@ -92,7 +92,8 @@ public class ModelLoader {
         String extName = FilenameUtils.getExtension(modelLoc.getPath());
         Parser parser = PARSER.get(extName);
         if (parser == null) {
-            throw new RuntimeException("Unknown model format: " + extName);
+            ModCore.info("Unknown model extension %s, falling back to obj", extName);
+            parser = PARSER.get(OBJParser.EXTENSION);
         }
         ModelCache cache = null;
         Model result;
