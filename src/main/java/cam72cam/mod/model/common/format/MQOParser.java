@@ -4,6 +4,8 @@ package cam72cam.mod.model.common.format;
 import cam72cam.mod.model.common.material.Material;
 import cam72cam.mod.model.common.mesh.IModelBuilder;
 import cam72cam.mod.model.common.util.MalformedModelException;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -46,31 +48,32 @@ import java.util.zip.ZipInputStream;
  * follows that export format: lines are trimmed, tabs are treated as spaces, and values are split
  * on single spaces. There is no general purpose tokenizer.</p>
  *
- * <p>Geometry and groups are owned by the {@link IModelBuilder}. The only state kept while
- * parsing is the temporary material index table required to resolve <code>M(...)</code>
- * references, plus the first global vertex index of the object currently being read.</p>
+ * <p>Geometry and groups are owned by the {@link IModelBuilder}. The parser keeps only the
+ * temporary material table, the per-object local-to-global vertex map and the current object
+ * transform/mirror state.</p>
  *
  * <p>Texture paths are interpreted relative to the model. The <code>bump</code> mapping is used as
- * the normal map and <code>alpha</code> mappings are ignored. Object transforms, mirroring and
- * lathe metadata are ignored; geometry is loaded in the object's local coordinates. Only the text
- * <code>vertex</code>/<code>face</code> representation is supported; the obsolete binary
- * <code>BVertex</code> chunks are not handled.</p>
+ * the normal map and <code>alpha</code> mappings are ignored. Object scale, HPB rotation (radians,
+ * H around Y, P around X, B around Z, applied in that order) and translation are baked into the
+ * vertices. Mirror copies are generated in local space before the object transform; connector
+ * faces and <code>mirror_dis</code> for joined mirrors are not used. Lathe metadata is ignored.
+ * Only the text <code>vertex</code>/<code>face</code> representation is supported; the obsolete
+ * binary <code>BVertex</code> chunks are not handled.</p>
  */
 public class MQOParser {
     public static final String EXTENSION = "mqo";
     public static final String ZIP_EXTENSION = "mqoz";
+    private static final int[] NO_MIRROR = {0};
 
     public static void parse(final IModelBuilder builder) throws IOException {
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                builder.open(builder.getModelLoc()), StandardCharsets.UTF_8))) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(builder.open(builder.getModelLoc()), StandardCharsets.UTF_8))) {
             parseModel(reader, builder);
         }
     }
 
     /** Parses the first <code>.mqo</code> entry of an MQOZ archive. */
     public static void parseMqoz(final IModelBuilder builder) throws IOException {
-        try (ZipInputStream zip = new ZipInputStream(
-                builder.open(builder.getModelLoc()), StandardCharsets.UTF_8)) {
+        try (ZipInputStream zip = new ZipInputStream(builder.open(builder.getModelLoc()), StandardCharsets.UTF_8)) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
                 if (!entry.isDirectory() && entry.getName().toLowerCase(Locale.ROOT).endsWith(".mqo")) {
@@ -93,25 +96,29 @@ public class MQOParser {
             throw new MalformedModelException("Model %s is not a Metasequoia document", builder.getModelLoc());
         }
 
+        // Header check
         line = reader.readLine();
-        String format = line == null ? "" : line.trim().replace('\t', ' ').toLowerCase(Locale.ROOT);
-        String[] header = format.split(" ");
-        if (header.length >= 2 && header[0].equals("format") && header[1].equals("compress")) {
-            throw new MalformedModelException("Model %s is compressed, which is not supported", builder.getModelLoc());
+        if (line == null) {
+            throw new MalformedModelException("Model %s is empty", builder.getModelLoc());
         }
-        if (header.length < 2 || !header[0].equals("format") || !header[1].equals("text")) {
-            throw new MalformedModelException("Unsupported MQO format in %s", builder.getModelLoc());
-        }
-        if (header.length < 4 || !header[2].equals("ver") || Float.parseFloat(header[3]) < 1.2f) {
-            throw new MalformedModelException("Only MQO format version 1.2 or newer is supported: %s", builder.getModelLoc());
+        String[] header = line.trim().split(" ");
+        if (header.length < 4
+                || !header[0].equalsIgnoreCase("format")
+                || !header[1].equalsIgnoreCase("text")
+                || !header[2].equalsIgnoreCase("ver")
+                || Float.parseFloat(header[3]) < 1.2f) {
+            throw new MalformedModelException("Model %s is not a supported MQO document (Format Text Ver 1.2 or newer is required)", builder.getModelLoc());
         }
 
         List<Material> materials = new ArrayList<>();
         Material fallbackMaterial = new Material(builder, "undefined");
-        int vertexBase = -1;
-        boolean inMaterial = false;
-        boolean inVertex = false;
-        boolean inFace = false;
+        IntList vertexMap = new IntArrayList();
+        int[] mirrorMasks = NO_MIRROR;
+        float scaleX = 1, scaleY = 1, scaleZ = 1;
+        float transX = 0, transY = 0, transZ = 0;
+        float sinH = 0, cosH = 1, sinP = 0, cosP = 1, sinB = 0, cosB = 1;
+        int mirror = 0, mirrorAxis = 0;
+        boolean inMaterial = false, inVertex = false, inFace = false;
 
         while ((line = reader.readLine()) != null) {
             line = line.trim();
@@ -119,7 +126,6 @@ public class MQOParser {
                 continue;
             }
             line = line.replace('\t', ' ');
-
             if (line.equals("}")) {
                 inMaterial = inVertex = inFace = false;
                 continue;
@@ -165,12 +171,17 @@ public class MQOParser {
 
             if (inVertex) {
                 String[] values = line.split(" ");
-                int index = builder.addIndexedVert(
-                        Float.parseFloat(values[0]),
-                        Float.parseFloat(values[1]),
-                        Float.parseFloat(values[2]));
-                if (vertexBase < 0) {
-                    vertexBase = index;
+                float x = Float.parseFloat(values[0]), y = Float.parseFloat(values[1]), z = Float.parseFloat(values[2]);
+                int[] masks = mirror != 0 ? mirrorMasks : NO_MIRROR;
+                for (int mask : masks) {
+                    float px = (mask & 1) != 0 ? -x : x, py = (mask & 2) != 0 ? -y : y, pz = (mask & 4) != 0 ? -z : z;
+                    px *= scaleX; py *= scaleY; pz *= scaleZ;
+                    float rx = px * cosH + pz * sinH, rz = -px * sinH + pz * cosH;
+                    float ry = py * cosP - rz * sinP;
+                    rz = py * sinP + rz * cosP;
+                    float bx = rx * cosB - ry * sinB;
+                    py = rx * sinB + ry * cosB;
+                    vertexMap.add(builder.addIndexedVert(bx + transX, py + transY, rz + transZ));
                 }
                 continue;
             }
@@ -183,54 +194,106 @@ public class MQOParser {
                 int materialIndex = material == null ? -1 : Integer.parseInt(material.trim());
                 builder.setCurrentMaterial(materialIndex < 0 ? fallbackMaterial : materials.get(materialIndex));
 
-                IModelBuilder.IFaceBuilder face = builder.newFace();
+                int[] uvIndices = new int[vertices.length];
                 for (int i = 0; i < vertices.length; i++) {
-                    int uvIndex = -1;
-                    if (uvs != null) {
-                        uvIndex = builder.addIndexedUv(
-                                Float.parseFloat(uvs[i * 2]),
-                                1 - Float.parseFloat(uvs[i * 2 + 1]));
-                    }
-                    face.addVert(vertexBase + Integer.parseInt(vertices[i]), uvIndex, -1);
+                    uvIndices[i] = uvs == null ? -1 : builder.addIndexedUv(Float.parseFloat(uvs[i * 2]), 1 - Float.parseFloat(uvs[i * 2 + 1]));
                 }
-                face.end();
+
+                int[] masks = mirror != 0 ? mirrorMasks : NO_MIRROR;
+                for (int copy = 0; copy < masks.length; copy++) {
+                    boolean reverse = (Integer.bitCount(masks[copy]) & 1) != 0;
+                    IModelBuilder.IFaceBuilder face = builder.newFace();
+                    for (int i = 0; i < vertices.length; i++) {
+                        int vi = reverse ? vertices.length - 1 - i : i;
+                        int local = Integer.parseInt(vertices[vi]);
+                        face.addVert(vertexMap.getInt(local * masks.length + copy), uvIndices[vi], -1);
+                    }
+                    face.end();
+                }
                 continue;
             }
 
-            String lower = line.toLowerCase(Locale.ROOT);
-            if (lower.startsWith("material ")) {
-                inMaterial = true;
-            } else if (lower.startsWith("object ")) {
-                String name = line.substring(7).trim();
-                int brace = name.lastIndexOf('{');
-                if (brace >= 0) {
-                    name = name.substring(0, brace).trim();
+            int firstSpace = line.indexOf(' ');
+            String cmd = (firstSpace < 0 ? line : line.substring(0, firstSpace)).toLowerCase(Locale.ROOT);
+            String content = line.substring(cmd.length()).trim();
+            switch (cmd) {
+                case "material":
+                    inMaterial = true;
+                    break;
+                case "object": {
+                    String name = content;
+                    int brace = name.lastIndexOf('{');
+                    if (brace >= 0) name = name.substring(0, brace).trim();
+                    builder.newModelGroup(unquote(name));
+                    vertexMap.clear();
+                    mirrorMasks = NO_MIRROR;
+                    scaleX = scaleY = scaleZ = 1;
+                    transX = transY = transZ = 0;
+                    sinH = sinP = sinB = 0; cosH = cosP = cosB = 1;
+                    mirror = 0; mirrorAxis = 0;
+                    break;
                 }
-                builder.newModelGroup(unquote(name));
-                vertexBase = -1;
-            } else if (lower.startsWith("vertex ")) {
-                inVertex = true;
-            } else if (lower.startsWith("face ")) {
-                inFace = true;
-            } else if (lower.startsWith("shading ")) {
-                if (line.substring(8).trim().equals("1")) {
-                    builder.doSmoothShading();
+                case "scale": {
+                    String[] values = content.split(" ");
+                    scaleX = Float.parseFloat(values[0]); scaleY = Float.parseFloat(values[1]); scaleZ = Float.parseFloat(values[2]);
+                    break;
                 }
-            } else if (lower.startsWith("trialnoise")) {
-                throw new MalformedModelException("Trial version MQO documents are not supported: %s", builder.getModelLoc());
-            } else if (line.endsWith("{")) {
-                // Skip chunks that do not contribute geometry (Scene, BVertex, vertexattr, Blob, ...)
-                int depth = 1;
-                while (depth > 0 && (line = reader.readLine()) != null) {
-                    for (int i = 0; i < line.length(); i++) {
-                        char c = line.charAt(i);
-                        if (c == '{') {
-                            depth++;
-                        } else if (c == '}') {
-                            depth--;
+                case "rotation": {
+                    String[] values = content.split(" ");
+                    double h = Float.parseFloat(values[0]), p = Float.parseFloat(values[1]), b = Float.parseFloat(values[2]);
+                    sinH = (float) Math.sin(h); cosH = (float) Math.cos(h);
+                    sinP = (float) Math.sin(p); cosP = (float) Math.cos(p);
+                    sinB = (float) Math.sin(b); cosB = (float) Math.cos(b);
+                    break;
+                }
+                case "translation": {
+                    String[] values = content.split(" ");
+                    transX = Float.parseFloat(values[0]); transY = Float.parseFloat(values[1]); transZ = Float.parseFloat(values[2]);
+                    break;
+                }
+                case "mirror":
+                    mirror = Integer.parseInt(content);
+                    if (mirror != 0 && mirrorAxis == 0) { mirrorAxis = 1; mirrorMasks = new int[] {0, 1}; }
+                    break;
+                case "mirror_axis": {
+                    mirrorAxis = Integer.parseInt(content) & 0b111;
+                    mirrorMasks = new int[1 << Integer.bitCount(mirrorAxis)];
+                    int index = 0;
+                    for (int mask = 0; mask < 8; mask++) {
+                        if ((mask & ~mirrorAxis) == 0)
+                            mirrorMasks[index++] = mask;
+                    }
+                    break;
+                }
+                case "vertex":
+                    inVertex = true;
+                    break;
+                case "face":
+                    inFace = true;
+                    break;
+                case "shading":
+                    if (content.equals("1")) {
+                        builder.doSmoothShading();
+                    }
+                    break;
+                case "trialnoise":
+                    throw new MalformedModelException("Trial version MQO documents are not supported: %s", builder.getModelLoc());
+                default:
+                    if (line.endsWith("{")) {
+                        // Skip chunks that do not contribute geometry (Scene, BVertex, vertexattr/uid, Blob, ...)
+                        int depth = 1;
+                        while (depth > 0 && (line = reader.readLine()) != null) {
+                            for (int i = 0; i < line.length(); i++) {
+                                char c = line.charAt(i);
+                                if (c == '{') {
+                                    depth++;
+                                } else if (c == '}') {
+                                    depth--;
+                                }
+                            }
                         }
                     }
-                }
+                    break;
             }
         }
     }
