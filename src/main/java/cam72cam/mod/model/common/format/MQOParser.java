@@ -22,7 +22,18 @@ import java.util.zip.ZipInputStream;
 public class MQOParser {
     public static final String EXTENSION = "mqo";
     public static final String ZIP_EXTENSION = "mqoz";
-    private static final int[] NO_MIRROR = {0};
+    // Mirror_axis bitmasks (x = 1, y = 2, z = 4)
+    private static final int[][] MIRROR_MASKS = {
+            {0},
+            {0, 1},
+            {0, 2},
+            {0, 1, 2, 3},
+            {0, 4},
+            {0, 1, 4, 5},
+            {0, 2, 4, 6},
+            {0, 1, 2, 3, 4, 5, 6, 7}
+    };
+    private static final int[] NO_MIRROR = MIRROR_MASKS[0];
 
     public static void parse(final IModelBuilder builder) throws IOException {
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(builder.open(builder.getModelLoc()), StandardCharsets.UTF_8))) {
@@ -78,6 +89,7 @@ public class MQOParser {
         float sinH = 0, cosH = 1, sinP = 0, cosP = 1, sinB = 0, cosB = 1;
         int mirror = 0, mirrorAxis = 0;
         boolean inMaterial = false, inVertex = false, inFace = false;
+        int[] uvScratch = new int[0];
 
         while ((line = reader.readLine()) != null) {
             line = line.trim();
@@ -96,21 +108,21 @@ public class MQOParser {
                 String name = line.substring(quoted ? 1 : 0, end < 0 ? line.length() : end);
 
                 float r = 1, g = 1, b = 1, a = 1;
-                String col = attribute(line, "col");
+                String col = attribute(line, "col(");
                 if (col != null) {
                     float[] values = floats(col);
                     r = values[0]; g = values[1]; b = values[2]; a = values[3];
                 }
 
                 Material material = new Material(builder, name, r, g, b, a);
-                String tex = attribute(line, "tex");
+                String tex = attribute(line, "tex(");
                 if (tex != null) {
                     tex = unquote(tex).replace('\\', '/');
                     if (!tex.isEmpty()) {
                         material.setAlbedo(tex).defaultSpecular().defaultNormal();
                     }
                 }
-                String bump = attribute(line, "bump");
+                String bump = attribute(line, "bump(");
                 if (bump != null) {
                     bump = unquote(bump).replace('\\', '/');
                     if (!bump.isEmpty()) {
@@ -122,8 +134,10 @@ public class MQOParser {
             }
 
             if (inVertex) {
-                float[] values = floats(line);
-                float x = values[0], y = values[1], z = values[2];
+                String[] values = line.split(" ");
+                float x = Float.parseFloat(values[0]);
+                float y = Float.parseFloat(values[1]);
+                float z = Float.parseFloat(values[2]);
                 int[] masks = mirror != 0 ? mirrorMasks : NO_MIRROR;
                 for (int mask : masks) {
                     float px = (mask & 1) != 0 ? -x : x, py = (mask & 2) != 0 ? -y : y, pz = (mask & 4) != 0 ? -z : z;
@@ -141,14 +155,17 @@ public class MQOParser {
             }
 
             if (inFace) {
-                String[] vertices = attribute(line, "V").trim().split(" ");
-                String uv = attribute(line, "UV");
+                String[] vertices = attribute(line, "V(").trim().split(" ");
+                String uv = attribute(line, "UV(");
                 float[] uvs = uv == null ? null : floats(uv);
-                String material = attribute(line, "M");
+                String material = attribute(line, "M(");
                 int materialIndex = material == null ? -1 : Integer.parseInt(material.trim());
                 builder.setCurrentMaterial(materialIndex < 0 ? fallbackMaterial : materials.get(materialIndex));
 
-                int[] uvIndices = new int[vertices.length];
+                if (uvScratch.length < vertices.length) {
+                    uvScratch = new int[vertices.length];
+                }
+                int[] uvIndices = uvScratch;
                 for (int i = 0; i < vertices.length; i++) {
                     uvIndices[i] = uvs == null ? -1 : builder.addIndexedUv(uvs[i * 2], 1 - uvs[i * 2 + 1]);
                 }
@@ -210,17 +227,12 @@ public class MQOParser {
                     mirror = Integer.parseInt(content);
                     if (mirror != 0 && mirrorAxis == 0) {
                         mirrorAxis = 1;
-                        mirrorMasks = new int[] {0, 1};
+                        mirrorMasks = MIRROR_MASKS[1];
                     }
                     break;
                 case "mirror_axis": {
                     mirrorAxis = Integer.parseInt(content) & 0b111;
-                    mirrorMasks = new int[1 << Integer.bitCount(mirrorAxis)];
-                    int index = 0;
-                    for (int mask = 0; mask < 8; mask++) {
-                        if ((mask & ~mirrorAxis) == 0)
-                            mirrorMasks[index++] = mask;
-                    }
+                    mirrorMasks = MIRROR_MASKS[mirrorAxis];
                     break;
                 }
                 case "vertex":
@@ -256,12 +268,12 @@ public class MQOParser {
         }
     }
 
-    private static String attribute(String line, String key) {
-        int start = line.indexOf(key + '(');
+    private static String attribute(String line, String prefix) {
+        int start = line.indexOf(prefix);
         if (start < 0) {
             return null;
         }
-        int valueStart = start + key.length() + 1;
+        int valueStart = start + prefix.length();
         if (line.charAt(valueStart) == '"') {
             return line.substring(valueStart, line.indexOf('"', valueStart + 1) + 1);
         }
