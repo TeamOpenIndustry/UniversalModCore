@@ -22,7 +22,6 @@ import java.util.stream.Collectors;
 
 /* primer: https://codeincomplete.com/articles/bin-packing/ */
 public class TextureRepacker {
-    private static final Color generalFallback = new Color(0xFFFFFFFF, true);
     private static final Color normalFallback = new Color(0xFF8080FF, false);
     private static final Color specularFallback = new Color(0xFF000000, false);
     private Identifier modelLoc;
@@ -85,13 +84,14 @@ public class TextureRepacker {
         public Node(List<Material> materials) {
             this.materials = materials;
             Material first = materials.get(0);
-            // size is one tile; width/height is the full tiled region.
-            // Textured materials use the dimensions read by Material.populateSize; untextured
-            // and missing-texture materials fall back to the 16x16 default.
+            // size is one tile and width/height is the full tiled region.
+            // Textured materials use the dimensions read by Material.populateSize
+            // Untextured materials fall back to the 16x16 default
             this.size = new Dimension(first.width, first.height);
             this.width = materials.stream().mapToInt(x -> x.copiesOnU).max().getAsInt() * size.width;
             this.height = materials.stream().mapToInt(x -> x.copiesOnV).max().getAsInt() * size.height;
-            this.material = first.texAlbedo != null ? first : null;
+            // Quick lookup to representative material
+            this.material = first;
         }
 
         public Node(int width, int height) {
@@ -177,14 +177,15 @@ public class TextureRepacker {
             }
 
             BufferedImage image = null;
-            if (material != null) {
-                String path = texlu.apply(material);
-                if (path != null) {
-                    image = getCachedImage(path, variant);
-                    if (image == null && type == PBRType.ALBEDO) {
-                        // Only the albedo channel is fatal, missing specular/normal is silent.
+            String path = texlu.apply(material);
+            if (path != null) {
+                image = getCachedImage(path, variant);
+                if (type == PBRType.ALBEDO) {
+                    if (image == null) {
+                        // Only the albedo channel is fatal
                         throw new MalformedModelException("Model %s has a defined base color texture %s but cannot be read", modelLoc, path);
                     }
+                    image = ImageUtils.tint(image, material);
                 }
             }
 
@@ -193,7 +194,7 @@ public class TextureRepacker {
             // Untextured albedo tiles use the material color and specular/normal use the fallback color.
             Color col;
             if (type == PBRType.ALBEDO) {
-                col = material != null ? new Color(material.r, material.g, material.b, material.a) : generalFallback;
+                col = new Color(material.r, material.g, material.b, material.a);
             } else {
                 col = type == PBRType.SPECULAR ? specularFallback : normalFallback;
             }
@@ -237,7 +238,8 @@ public class TextureRepacker {
         materials.forEach(Material::populateSize);
 
         List<Node> inputNodes = materials.stream()
-                                         .collect(Collectors.groupingBy(k -> k.texAlbedo == null ? k.name : k.texAlbedo)).values().stream()
+                                         //                             Packed color and (optional) albedo texture
+                                         .collect(Collectors.groupingBy(k -> (k.texAlbedo == null ? "" : k.texAlbedo) + k.getPackedColor())).values().stream()
                                          .map(Node::new)
                                          .sorted(Comparator.comparingInt(x -> -10000 * x.height + x.width))
                                          .collect(Collectors.toList());

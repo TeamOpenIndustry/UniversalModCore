@@ -376,18 +376,17 @@ public class SimpleModelBuilder implements IModelBuilder {
                     if (colorOff != -1) {
                         int colorIdx = faceBuffer.get(b + k * STRIDE + 3);
                         if (colorIdx >= 0) {
-                            // Material color is multiplied by the vert color
                             int colorBase = colorIdx * 4;
-                            fb.put(base + colorOff, mat.r * colorIndices.get(colorBase));
-                            fb.put(base + colorOff + 1, mat.g * colorIndices.get(colorBase + 1));
-                            fb.put(base + colorOff + 2, mat.b * colorIndices.get(colorBase + 2));
-                            fb.put(base + colorOff + 3, mat.a * colorIndices.get(colorBase + 3));
+                            fb.put(base + colorOff, colorIndices.get(colorBase));
+                            fb.put(base + colorOff + 1, colorIndices.get(colorBase + 1));
+                            fb.put(base + colorOff + 2, colorIndices.get(colorBase + 2));
+                            fb.put(base + colorOff + 3, colorIndices.get(colorBase + 3));
                         } else {
-                            // Treat no color as white
-                            fb.put(base + colorOff, mat.r);
-                            fb.put(base + colorOff + 1, mat.g);
-                            fb.put(base + colorOff + 2, mat.b);
-                            fb.put(base + colorOff + 3, mat.a);
+                            // TextureRepacker bakes material color to tex, so no polluting vert color field
+                            fb.put(base + colorOff, 1);
+                            fb.put(base + colorOff + 1, 1);
+                            fb.put(base + colorOff + 2, 1);
+                            fb.put(base + colorOff + 3, 1);
                         }
                     }
 
