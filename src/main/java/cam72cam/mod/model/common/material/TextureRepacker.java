@@ -239,7 +239,8 @@ public class TextureRepacker {
 
         List<Node> inputNodes = materials.stream()
                                          //                             Packed color and (optional) albedo texture
-                                         .collect(Collectors.groupingBy(k -> (k.texAlbedo == null ? "" : k.texAlbedo) + k.getPackedColor())).values().stream()
+                                         .collect(Collectors.groupingBy(k -> (k.texAlbedo == null ? "" : k.texAlbedo) + '\0' + k.getPackedColor()))
+                                         .values().stream()
                                          .map(Node::new)
                                          .sorted(Comparator.comparingInt(x -> -10000 * x.height + x.width))
                                          .collect(Collectors.toList());
