@@ -3,6 +3,7 @@ package cam72cam.mod.model.common.mesh;
 import cam72cam.mod.Config;
 import cam72cam.mod.model.common.material.Material;
 import cam72cam.mod.model.common.material.TextureRepacker;
+import cam72cam.mod.model.common.material.UVConverter;
 import cam72cam.mod.model.common.util.FaceUtils;
 import cam72cam.mod.model.common.util.Buffers;
 import cam72cam.mod.model.common.util.MalformedModelException;
@@ -330,7 +331,7 @@ public class SimpleModelBuilder implements IModelBuilder {
                 Material mat = materials.get(materialByFace.get(tri));
 
                 // Transform atlas UV
-                TextureRepacker.UVConverter converter = null;
+                UVConverter converter = null;
                 int offU = 0;
                 int offV = 0;
                 if (uvOff != -1) {
