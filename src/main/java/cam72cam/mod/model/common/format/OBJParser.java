@@ -48,7 +48,7 @@ public class OBJParser {
                     case "o":
                     case "g":
                         if (args.length < 2) {
-                            throw new MalformedModelException(String.format("Cannot parse group from \"%s\" of OBJ model %s", line, builder.getModelLoc()));
+                            throw new MalformedModelException("Cannot parse group from \"%s\" of OBJ model %s", line, builder.getModelLoc());
                         }
                         builder.newModelGroup(line.substring(2));
                         break;

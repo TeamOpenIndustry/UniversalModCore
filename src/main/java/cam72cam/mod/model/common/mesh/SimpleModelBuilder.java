@@ -108,7 +108,7 @@ public class SimpleModelBuilder implements IModelBuilder {
     public int addIndexedVert(float x, float y, float z) {
         checkUnfinished();
         if (Float.isNaN(x) || Float.isNaN(y) || Float.isNaN(z)) {
-            throw new MalformedModelException(String.format("Model %s contain NaN values in position definition", modelLoc.toString()));
+            throw new MalformedModelException("Model %s contain NaN values in position definition", modelLoc.toString());
         }
         int index = posIndices.size() / 3;
         posIndices.add((float) (x * scale));
@@ -121,7 +121,7 @@ public class SimpleModelBuilder implements IModelBuilder {
     public int addIndexedUv(float u, float v) {
         checkUnfinished();
         if (Float.isNaN(u) || Float.isNaN(v)) {
-            throw new MalformedModelException(String.format("Model %s contain NaN values in uv definition", modelLoc.toString()));
+            throw new MalformedModelException("Model %s contain NaN values in uv definition", modelLoc.toString());
         }
         int index = uvIndices.size() / 2;
         uvIndices.add(u);
@@ -133,7 +133,7 @@ public class SimpleModelBuilder implements IModelBuilder {
     public int addIndexedNormal(float nx, float ny, float nz) {
         checkUnfinished();
         if (Float.isNaN(nx) || Float.isNaN(ny) || Float.isNaN(nz)) {
-            throw new MalformedModelException(String.format("Model %s contain NaN values in normal definition", modelLoc.toString()));
+            throw new MalformedModelException("Model %s contain NaN values in normal definition", modelLoc.toString());
         }
         // Normalize
         double lengthSq = nx * nx + ny * ny + nz * nz;
@@ -154,7 +154,7 @@ public class SimpleModelBuilder implements IModelBuilder {
     public int addIndexedColor(float r, float g, float b, float a) {
         checkUnfinished();
         if (Float.isNaN(r) || Float.isNaN(g) || Float.isNaN(b) || Float.isNaN(a)) {
-            throw new MalformedModelException(String.format("Model %s contain NaN values in color definition", modelLoc.toString()));
+            throw new MalformedModelException("Model %s contain NaN values in color definition", modelLoc.toString());
         }
         int index = colorIndices.size() / 4;
         colorIndices.add(r);
@@ -456,8 +456,9 @@ public class SimpleModelBuilder implements IModelBuilder {
         @Override
         public IFaceBuilder addVert(int posIdx, int uvIdx, int normalIdx, int colorIdx) {
             if (posIdx == -1) {
-                throw new MalformedModelException("Unable to read model geometry data because vertex position is invalid!");
+                throw new MalformedModelException("Unable to read geometry data of model because vertex position is broken!", modelLoc);
             } else if (normalIdx == -1) {
+                // A quick fallback for now
                 SimpleModelBuilder.this.hasNormal = false;
             }
             buffer.add(posIdx);

@@ -183,7 +183,7 @@ public class TextureRepacker {
                     image = getCachedImage(path, variant);
                     if (image == null && type == PBRType.ALBEDO) {
                         // Only the albedo channel is fatal, missing specular/normal is silent.
-                        throw new MalformedModelException(String.format("Model %s has a defined base color texture %s but cannot be read", modelLoc, path));
+                        throw new MalformedModelException("Model %s has a defined base color texture %s but cannot be read", modelLoc, path);
                     }
                 }
             }
