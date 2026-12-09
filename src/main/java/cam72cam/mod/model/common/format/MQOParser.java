@@ -90,6 +90,7 @@ public class MQOParser {
         int mirror = 0, mirrorAxis = 0;
         boolean inMaterial = false, inVertex = false, inFace = false;
         int[] uvScratch = new int[0];
+        int[] colorScratch = new int[0];
 
         while ((line = reader.readLine()) != null) {
             line = line.trim();
@@ -159,6 +160,8 @@ public class MQOParser {
                 String[] vertices = attribute(line, "V(").trim().split(" ");
                 String uv = attribute(line, "UV(");
                 float[] uvs = uv == null ? null : floats(uv);
+                String col = attribute(line, "COL(");
+                String[] colors = col == null ? null : col.trim().split(" ");
                 String material = attribute(line, "M(");
                 int materialIndex = material == null ? -1 : Integer.parseInt(material.trim());
                 builder.setCurrentMaterial(materialIndex < 0 ? fallbackMaterial : materials.get(materialIndex));
@@ -167,8 +170,22 @@ public class MQOParser {
                     uvScratch = new int[vertices.length];
                 }
                 int[] uvIndices = uvScratch;
+                if (colorScratch.length < vertices.length) {
+                    colorScratch = new int[vertices.length];
+                }
+                int[] colorIndices = colorScratch;
                 for (int i = 0; i < vertices.length; i++) {
                     uvIndices[i] = uvs == null ? -1 : builder.addIndexedUv(uvs[i * 2], 1 - uvs[i * 2 + 1]);
+                    if (colors == null) {
+                        colorIndices[i] = -1;
+                    } else {
+                        int argb = Integer.parseUnsignedInt(colors[i]);
+                        colorIndices[i] = builder.addIndexedColor(
+                                (argb & 0xFF) / 255f,
+                                ((argb >>> 8) & 0xFF) / 255f,
+                                ((argb >>> 16) & 0xFF) / 255f,
+                                ((argb >>> 24) & 0xFF) / 255f);
+                    }
                 }
 
                 int[] masks = mirror != 0 ? mirrorMasks : NO_MIRROR;
@@ -178,7 +195,7 @@ public class MQOParser {
                     for (int i = 0; i < vertices.length; i++) {
                         int vi = reverse ? vertices.length - 1 - i : i;
                         int local = Integer.parseInt(vertices[vi]);
-                        face.addVert(vertexMap.getInt(local * masks.length + copy), uvIndices[vi], -1);
+                        face.addVert(vertexMap.getInt(local * masks.length + copy), uvIndices[vi], -1, colorIndices[vi]);
                     }
                     face.end();
                 }
