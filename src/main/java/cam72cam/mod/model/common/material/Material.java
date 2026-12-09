@@ -21,7 +21,7 @@ public class Material {
     public String texSpecular;
     public String texNormal;
 
-    //For tex repacking
+    //For tex repacking, how many times to repeat this on target direction of final altas
     public int copiesOnU = 1;
     public int copiesOnV = 1;
 
@@ -64,6 +64,13 @@ public class Material {
                 }
             }
         }
+    }
+
+    /**
+     * @return Packed color in ARGB format
+     */
+    public int getPackedColor() {
+        return (int) (a * 255) << 24 | (int) (r * 255) << 16 | (int) (g * 255) << 8 | (int) (b * 255);
     }
 
     public Material setAlbedo(String path) {

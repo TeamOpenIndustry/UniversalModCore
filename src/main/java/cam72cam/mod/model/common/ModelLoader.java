@@ -1,6 +1,7 @@
 package cam72cam.mod.model.common;
 
 import cam72cam.mod.Config;
+import cam72cam.mod.ModCore;
 import cam72cam.mod.model.common.format.OBJParser;
 import cam72cam.mod.model.common.format.Parser;
 import cam72cam.mod.model.common.mesh.Model;
@@ -85,21 +86,24 @@ public class ModelLoader {
         String extName = FilenameUtils.getExtension(modelLoc.getPath());
         Parser parser = PARSER.get(extName);
         if (parser == null) {
-            throw new RuntimeException("Unknown model format: " + extName);
+            ModCore.info("Unknown model extension %s, falling back to obj", extName);
+            parser = PARSER.get(OBJParser.EXTENSION);
         }
         ModelCache cache = null;
+        Model result = null;
+        String hash = null;
         try {
             cache = new ModelCache(modelLoc, scale, variants, lodValues, parser);
-            Model result = cache.buildModel(cacheSeconds);
-            result.hash = cache.closeAndGetHash();
-            return result;
+            result = cache.buildModel(cacheSeconds);
         } catch (IOException e) {
             throw new RuntimeException(e);
         } finally {
             if (cache != null) {
-                cache.closeAndGetHash();
+                hash = cache.closeAndGetHash();
             }
         }
+        result.hash = hash;
+        return result;
     }
 
     @FunctionalInterface
