@@ -1,5 +1,6 @@
 package cam72cam.mod.model.common.format;
 
+import cam72cam.mod.ModCore;
 import cam72cam.mod.model.common.material.Material;
 import cam72cam.mod.model.common.mesh.IModelBuilder;
 import cam72cam.mod.model.common.util.MalformedModelException;
@@ -20,6 +21,7 @@ public class OBJParser {
 
     public static void parse(final IModelBuilder builder) throws IOException {
         Map<String, Material> materials = new HashMap<>();
+        materials.put("undefined", new Material(builder, "undefined"));
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(builder.open(builder.getModelLoc()), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
@@ -33,13 +35,20 @@ public class OBJParser {
                         parseMTL(builder, args[1], materials);
                         break;
                     case "usemtl":
-                        builder.setCurrentMaterial(materials.computeIfAbsent(args.length > 1 ? line.substring(7) : "undefined",
-                                                                             name -> new Material(builder, name)));
+                        if (args.length == 1) {
+                            ModCore.warn("Empty material found in model %s, it will be skipped!", builder.getModelLoc());
+                            continue;
+                        }
+                        if (!materials.containsKey(args[1])) {
+                            ModCore.warn("Found invalid material %s in model %s, the file may be corrupted!", line.substring(7));
+                            continue;
+                        }
+                        builder.setCurrentMaterial(materials.get(line.substring(7)));
                         break;
                     case "o":
                     case "g":
                         if (args.length < 2) {
-                            throw new MalformedModelException(String.format("Cannot parse group from \"%s\" of OBJ model %s", line, builder.getModelLoc()));
+                            throw new MalformedModelException("Cannot parse group from \"%s\" of OBJ model %s", line, builder.getModelLoc());
                         }
                         builder.newModelGroup(line.substring(2));
                         break;
