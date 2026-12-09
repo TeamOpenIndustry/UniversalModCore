@@ -3,6 +3,7 @@ package cam72cam.mod.model.common.mesh;
 import cam72cam.mod.Config;
 import cam72cam.mod.model.common.material.Material;
 import cam72cam.mod.model.common.material.TextureRepacker;
+import cam72cam.mod.model.common.material.UVConverter;
 import cam72cam.mod.model.common.util.FaceUtils;
 import cam72cam.mod.model.common.util.Buffers;
 import cam72cam.mod.model.common.util.MalformedModelException;
@@ -26,13 +27,17 @@ public class SimpleModelBuilder implements IModelBuilder {
     private Buffers.FloatBuffer uvIndices = new Buffers.FloatBuffer(1024);
     // 3 floats per normal (x, y, z)
     private Buffers.FloatBuffer normIndices = new Buffers.FloatBuffer(1024);
+    // 4 floats per color (r, g, b, a)
+    private Buffers.FloatBuffer colorIndices = new Buffers.FloatBuffer(1024);
     // Internal scale for positions when building
     private final double scale;
     // Cacheable input supplier
     private final ResourceCache.ResourceProvider input;
     private final IFaceBuilder faceBuilder = new SimpleFaceBuilder();
 
-    // 3 ints per vertex, 3 verts per triangle (posIdx, uvIdx, normIdx) x3
+    // 4 ints per vert (posIdx, uvIdx, normIdx, colorIdx)
+    private static final int STRIDE = 4;
+    // 3 verts (12 ints) per triangle
     private Buffers.IntBuffer faceBuffer = new Buffers.IntBuffer(1024);
     // 1 int per face for material indexing
     private Buffers.IntBuffer materialByFace = new Buffers.IntBuffer(1024);
@@ -83,7 +88,7 @@ public class SimpleModelBuilder implements IModelBuilder {
     @Override
     public void newModelGroup(String name) {
         groupNames.add(name);
-        groupStartFaces.add(faceBuffer.size() / 9);
+        groupStartFaces.add(faceBuffer.size() / (3 * STRIDE));
     }
 
     @Override
@@ -102,7 +107,7 @@ public class SimpleModelBuilder implements IModelBuilder {
     public int addIndexedVert(float x, float y, float z) {
         checkUnfinished();
         if (Float.isNaN(x) || Float.isNaN(y) || Float.isNaN(z)) {
-            throw new MalformedModelException(String.format("Model %s contain NaN values in position definition", modelLoc.toString()));
+            throw new MalformedModelException("Model %s contain NaN values in position definition", modelLoc.toString());
         }
         int index = posIndices.size() / 3;
         posIndices.add((float) (x * scale));
@@ -115,7 +120,7 @@ public class SimpleModelBuilder implements IModelBuilder {
     public int addIndexedUv(float u, float v) {
         checkUnfinished();
         if (Float.isNaN(u) || Float.isNaN(v)) {
-            throw new MalformedModelException(String.format("Model %s contain NaN values in uv definition", modelLoc.toString()));
+            throw new MalformedModelException("Model %s contain NaN values in uv definition", modelLoc.toString());
         }
         int index = uvIndices.size() / 2;
         uvIndices.add(u);
@@ -127,7 +132,7 @@ public class SimpleModelBuilder implements IModelBuilder {
     public int addIndexedNormal(float nx, float ny, float nz) {
         checkUnfinished();
         if (Float.isNaN(nx) || Float.isNaN(ny) || Float.isNaN(nz)) {
-            throw new MalformedModelException(String.format("Model %s contain NaN values in normal definition", modelLoc.toString()));
+            throw new MalformedModelException("Model %s contain NaN values in normal definition", modelLoc.toString());
         }
         // Normalize
         double lengthSq = nx * nx + ny * ny + nz * nz;
@@ -141,6 +146,20 @@ public class SimpleModelBuilder implements IModelBuilder {
         normIndices.add(nx);
         normIndices.add(ny);
         normIndices.add(nz);
+        return index;
+    }
+
+    @Override
+    public int addIndexedColor(float r, float g, float b, float a) {
+        checkUnfinished();
+        if (Float.isNaN(r) || Float.isNaN(g) || Float.isNaN(b) || Float.isNaN(a)) {
+            throw new MalformedModelException("Model %s contain NaN values in color definition", modelLoc.toString());
+        }
+        int index = colorIndices.size() / 4;
+        colorIndices.add(r);
+        colorIndices.add(g);
+        colorIndices.add(b);
+        colorIndices.add(a);
         return index;
     }
 
@@ -175,7 +194,7 @@ public class SimpleModelBuilder implements IModelBuilder {
     public void finish() {
         checkUnfinished();
 
-        int triCount = faceBuffer.size() / 9;
+        int triCount = faceBuffer.size() / (3 * STRIDE);
         int groupCount = groupNames.size();
 
         // Sentinel so every group's source range is [starts[i], starts[i + 1])
@@ -214,11 +233,11 @@ public class SimpleModelBuilder implements IModelBuilder {
             int pointCnt = 0;
             usedVerts.clear();
             for (int tri = srcStart; tri < srcEnd; tri++) {
-                int idx = tri * 9;
+                int idx = tri * 3 * STRIDE;
 
                 // De-duplicated vertex data for group building
                 for (int k = 0; k < 3; k++) {
-                    int posIdx = faceBuffer.get(idx + k * 3);
+                    int posIdx = faceBuffer.get(idx + k * STRIDE);
                     if (!usedVerts.get(posIdx)) {
                         usedVerts.set(posIdx);
                         pointIdx[pointCnt++] = posIdx;
@@ -229,8 +248,8 @@ public class SimpleModelBuilder implements IModelBuilder {
                 {
                     Material mat = materials.get(materialByFace.get(tri));
                     int u0 = faceBuffer.get(idx + 1);
-                    int u1 = faceBuffer.get(idx + 4);
-                    int u2 = faceBuffer.get(idx + 7);
+                    int u1 = faceBuffer.get(idx + STRIDE + 1);
+                    int u2 = faceBuffer.get(idx + STRIDE * 2 + 1);
                     if (u0 < 0 || u1 < 0 || u2 < 0) {
                         continue;
                     }
@@ -269,10 +288,11 @@ public class SimpleModelBuilder implements IModelBuilder {
         } else {
             buff = build(VAOLayout.POS_TEX_COLOR);
         }
-        // Since this is only called in ModelCache we can safely destroy cache here
+        // Since this is only called in ModelCache and only called once we can safely destroy cache here
         this.posIndices = null;
         this.uvIndices = null;
         this.normIndices = null;
+        this.colorIndices = null;
         this.faceBuffer = null;
         this.materialByFace = null;
         return buff;
@@ -282,7 +302,7 @@ public class SimpleModelBuilder implements IModelBuilder {
         checkFinished();
 
         int strideF = layout.getStride();
-        int triCount = faceBuffer.size() / 9;
+        int triCount = faceBuffer.size() / (3 * STRIDE);
         ByteBuffer data = ByteBuffer.allocate(triCount * 3 * strideF * Float.BYTES);
         FloatBuffer fb = data.asFloatBuffer();
 
@@ -297,10 +317,10 @@ public class SimpleModelBuilder implements IModelBuilder {
             int srcStart = groupStartFaces.getInt(gi);
             int srcEnd = groupStartFaces.getInt(gi + 1); // exclusive
             for (int tri = srcStart; tri < srcEnd; tri++) {
-                int b = tri * 9;
+                int b = tri * 3 * STRIDE;
                 int posIdx0 = faceBuffer.get(b);
-                int posIdx1 = faceBuffer.get(b + 3);
-                int posIdx2 = faceBuffer.get(b + 6);
+                int posIdx1 = faceBuffer.get(b + STRIDE);
+                int posIdx2 = faceBuffer.get(b + STRIDE * 2);
 
                 float paX = posIndices.get(posIdx0 * 3), paY = posIndices.get(posIdx0 * 3 + 1), paZ = posIndices.get(posIdx0 * 3 + 2);
                 float pbX = posIndices.get(posIdx1 * 3), pbY = posIndices.get(posIdx1 * 3 + 1), pbZ = posIndices.get(posIdx1 * 3 + 2);
@@ -309,14 +329,14 @@ public class SimpleModelBuilder implements IModelBuilder {
                 Material mat = materials.get(materialByFace.get(tri));
 
                 // Transform atlas UV
-                TextureRepacker.UVConverter converter = null;
+                UVConverter converter = null;
                 int offU = 0;
                 int offV = 0;
                 if (uvOff != -1) {
                     converter = repacker.converters.get(mat.name);
                     int uIdx0 = faceBuffer.get(b + 1);
-                    int uIdx1 = faceBuffer.get(b + 3 + 1);
-                    int uIdx2 = faceBuffer.get(b + 6 + 1);
+                    int uIdx1 = faceBuffer.get(b + STRIDE + 1);
+                    int uIdx2 = faceBuffer.get(b + STRIDE * 2 + 1);
                     if (uIdx0 >= 0 && uIdx1 >= 0 && uIdx2 >= 0) {
                         offU = (int) Math.floor(Math.min(uvIndices.get(uIdx0 * 2), Math.min(uvIndices.get(uIdx1 * 2), uvIndices.get(uIdx2 * 2))));
                         offV = (int) Math.floor(Math.min(uvIndices.get(uIdx0 * 2 + 1), Math.min(uvIndices.get(uIdx1 * 2 + 1), uvIndices.get(uIdx2 * 2 + 1))));
@@ -332,8 +352,8 @@ public class SimpleModelBuilder implements IModelBuilder {
                     float pY = k == 0 ? paY : (k == 1 ? pbY : pcY);
                     float pZ = k == 0 ? paZ : (k == 1 ? pbZ : pcZ);
 
-                    int uvIdx = faceBuffer.get(b + k * 3 + 1);
-                    int nrmIdx = faceBuffer.get(b + k * 3 + 2);
+                    int uvIdx = faceBuffer.get(b + k * STRIDE + 1);
+                    int nrmIdx = faceBuffer.get(b + k * STRIDE + 2);
 
                     fb.put(base + posOff, pX);
                     fb.put(base + posOff + 1, pY);
@@ -352,12 +372,20 @@ public class SimpleModelBuilder implements IModelBuilder {
                     }
 
                     if (colorOff != -1) {
-                        // Vertex color carries the material color; color-only materials draw a white
-                        // albedo slot so the color shows through directly (no double-application)
-                        fb.put(base + colorOff, mat.r);
-                        fb.put(base + colorOff + 1, mat.g);
-                        fb.put(base + colorOff + 2, mat.b);
-                        fb.put(base + colorOff + 3, mat.a);
+                        int colorIdx = faceBuffer.get(b + k * STRIDE + 3);
+                        if (colorIdx >= 0) {
+                            int colorBase = colorIdx * 4;
+                            fb.put(base + colorOff, colorIndices.get(colorBase));
+                            fb.put(base + colorOff + 1, colorIndices.get(colorBase + 1));
+                            fb.put(base + colorOff + 2, colorIndices.get(colorBase + 2));
+                            fb.put(base + colorOff + 3, colorIndices.get(colorBase + 3));
+                        } else {
+                            // TextureRepacker bakes material color to tex, so no polluting vert color field
+                            fb.put(base + colorOff, 1);
+                            fb.put(base + colorOff + 1, 1);
+                            fb.put(base + colorOff + 2, 1);
+                            fb.put(base + colorOff + 3, 1);
+                        }
                     }
 
                     if (normalOff != -1) {
@@ -416,24 +444,31 @@ public class SimpleModelBuilder implements IModelBuilder {
     }
 
     public class SimpleFaceBuilder implements IFaceBuilder {
-        private final Buffers.IntBuffer buffer = new Buffers.IntBuffer(12);
+        private final Buffers.IntBuffer buffer = new Buffers.IntBuffer(4 * STRIDE);
 
         @Override
         public IFaceBuilder addVert(int posIdx, int uvIdx, int normalIdx) {
+            return addVert(posIdx, uvIdx, normalIdx, -1);
+        }
+
+        @Override
+        public IFaceBuilder addVert(int posIdx, int uvIdx, int normalIdx, int colorIdx) {
             if (posIdx == -1) {
-                throw new MalformedModelException("Unable to read model geometry data because vertex position is invalid!");
+                throw new MalformedModelException("Unable to read geometry data of model because vertex position is broken!", modelLoc);
             } else if (normalIdx == -1) {
+                // A quick fallback for now
                 SimpleModelBuilder.this.hasNormal = false;
             }
             buffer.add(posIdx);
             buffer.add(uvIdx);
             buffer.add(normalIdx);
+            buffer.add(colorIdx);
             return this;
         }
 
         @Override
         public void end() {
-            int vertCount = buffer.size() / 3;
+            int vertCount = buffer.size() / STRIDE;
             if (vertCount < 3) {
                 buffer.clear();
                 return;
@@ -441,25 +476,27 @@ public class SimpleModelBuilder implements IModelBuilder {
 
             if (vertCount == 3) {
                 for (int k = 0; k < 3; k++) {
-                    int base = k * 3;
+                    int base = k * STRIDE;
                     faceBuffer.add(buffer.get(base));
                     faceBuffer.add(buffer.get(base + 1));
                     faceBuffer.add(buffer.get(base + 2));
+                    faceBuffer.add(buffer.get(base + 3));
                 }
                 materialByFace.add(currMaterial);
                 usedMaterials.add(currMaterial);
             } else {
                 int[] indices;
                 if (vertCount == 4) {
-                    // 0/3/6/9 hold the four position indices of the quad.
-                    indices = FaceUtils.triangulateQuad(posIndices.raw(), buffer.get(0), buffer.get(3), buffer.get(6), buffer.get(9));
+                    // Positions are the first int of each STRIDE-wide vertex block.
+                    indices = FaceUtils.triangulateQuad(posIndices.raw(),
+                                  buffer.get(0), buffer.get(STRIDE), buffer.get(2 * STRIDE), buffer.get(3 * STRIDE));
                 } else {
                     float[] positions = new float[vertCount * 3];
-                    for (int i = 0; i < buffer.size(); i += 3) {
+                    for (int i = 0, vertex = 0; i < buffer.size(); i += STRIDE, vertex++) {
                         int p = buffer.get(i);
-                        positions[i] = posIndices.get(p*3);
-                        positions[i+1] = posIndices.get(p*3 + 1);
-                        positions[i+2] = posIndices.get(p*3 + 2);
+                        positions[vertex * 3] = posIndices.get(p * 3);
+                        positions[vertex * 3 + 1] = posIndices.get(p * 3 + 1);
+                        positions[vertex * 3 + 2] = posIndices.get(p * 3 + 2);
                     }
                     indices = FaceUtils.triangulatePolygon(positions);
                 }
@@ -468,9 +505,10 @@ public class SimpleModelBuilder implements IModelBuilder {
                 for (int t = 0; t < indices.length; t += 3) {
                     for (int k = 0; k < 3; k++) {
                         int i = indices[t + k];
-                        faceBuffer.add(buffer.get(i * 3));
-                        faceBuffer.add(buffer.get(i * 3 + 1));
-                        faceBuffer.add(buffer.get(i * 3 + 2));
+                        faceBuffer.add(buffer.get(i * STRIDE));
+                        faceBuffer.add(buffer.get(i * STRIDE + 1));
+                        faceBuffer.add(buffer.get(i * STRIDE + 2));
+                        faceBuffer.add(buffer.get(i * STRIDE + 3));
                     }
                     materialByFace.add(currMaterial);
                     usedMaterials.add(currMaterial);
