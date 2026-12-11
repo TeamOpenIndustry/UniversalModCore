@@ -17,7 +17,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * Metasequoia MQO/MQOZ text parser for format version 1.2+.
+ * Metasequoia MQO/MQOZ text parser for format version 1.2+.<br>
+ * This parser parses 1 mqo unit as 1 decimetre in honor of RTM.
  */
 public class MQOParser {
     public static final String EXTENSION = "mqo";
@@ -71,12 +72,12 @@ public class MQOParser {
         if (line == null) {
             throw new MalformedModelException("Model %s is empty", builder.getModelLoc());
         }
-        String[] header = line.trim().split(" ");
+        String[] header = line.split(" ");
         if (header.length < 4
-                || !header[0].equalsIgnoreCase("format")
-                || !header[1].equalsIgnoreCase("text")
-                || !header[2].equalsIgnoreCase("ver")
-                || Float.parseFloat(header[3]) < 1.2f) {
+            || !header[0].equalsIgnoreCase("format")
+            || !header[1].equalsIgnoreCase("text")
+            || !header[2].equalsIgnoreCase("ver")
+            || Float.parseFloat(header[3]) < 1.2f) {
             throw new MalformedModelException("Model %s is not a supported MQO document (Format Text Ver 1.2 or newer is required)", builder.getModelLoc());
         }
 
@@ -97,7 +98,6 @@ public class MQOParser {
             if (line.isEmpty()) {
                 continue;
             }
-            line = line.replace('\t', ' ');
             if (line.equals("}")) {
                 inMaterial = inVertex = inFace = false;
                 continue;
@@ -111,8 +111,8 @@ public class MQOParser {
                 float r = 1, g = 1, b = 1, a = 1;
                 String col = attribute(line, "col(");
                 if (col != null) {
-                    float[] values = floats(col);
-                    r = values[0]; g = values[1]; b = values[2]; a = values[3];
+                    String[] parsed = col.split(" ");
+                    r = Float.parseFloat(parsed[0]); g = Float.parseFloat(parsed[1]); b = Float.parseFloat(parsed[2]); a = Float.parseFloat(parsed[3]);
                 }
 
                 Material material = new Material(builder, name, r, g, b, a);
@@ -150,20 +150,19 @@ public class MQOParser {
                     rz = py * sinP + rz * cosP;
                     float bx = rx * cosB - ry * sinB;
                     py = rx * sinB + ry * cosB;
-                    // mqo uses centimeter as unit
-                    vertexMap.add(builder.addIndexedVert((bx + transX) / 100, (py + transY) / 100, (rz + transZ) / 100));
+                    vertexMap.add(builder.addIndexedVert((bx + transX) / 10, (py + transY) / 10, (rz + transZ) / 10));
                 }
                 continue;
             }
 
             if (inFace) {
-                String[] vertices = attribute(line, "V(").trim().split(" ");
+                String[] vertices = attribute(line, "V(").split(" ");
                 String uv = attribute(line, "UV(");
                 float[] uvs = uv == null ? null : floats(uv);
                 String col = attribute(line, "COL(");
-                String[] colors = col == null ? null : col.trim().split(" ");
+                String[] colors = col == null ? null : col.split(" ");
                 String material = attribute(line, "M(");
-                int materialIndex = material == null ? -1 : Integer.parseInt(material.trim());
+                int materialIndex = material == null ? -1 : Integer.parseInt(material);
                 builder.setCurrentMaterial(materialIndex < 0 ? fallbackMaterial : materials.get(materialIndex));
 
                 if (uvScratch.length < vertices.length) {
@@ -224,6 +223,17 @@ public class MQOParser {
                     mirror = mirrorAxis = 0;
                     break;
                 }
+                case "vertex":
+                    inVertex = true;
+                    break;
+                case "face":
+                    inFace = true;
+                    break;
+                case "translation": {
+                    float[] values = floats(content);
+                    transX = values[0]; transY = values[1]; transZ = values[2];
+                    break;
+                }
                 case "scale": {
                     float[] values = floats(content);
                     scaleX = values[0]; scaleY = values[1]; scaleZ = values[2];
@@ -234,11 +244,6 @@ public class MQOParser {
                     sinH = (float) Math.sin(values[0]); cosH = (float) Math.cos(values[0]);
                     sinP = (float) Math.sin(values[1]); cosP = (float) Math.cos(values[1]);
                     sinB = (float) Math.sin(values[2]); cosB = (float) Math.cos(values[2]);
-                    break;
-                }
-                case "translation": {
-                    float[] values = floats(content);
-                    transX = values[0]; transY = values[1]; transZ = values[2];
                     break;
                 }
                 case "mirror":
@@ -253,12 +258,6 @@ public class MQOParser {
                     mirrorMasks = MIRROR_MASKS[mirrorAxis];
                     break;
                 }
-                case "vertex":
-                    inVertex = true;
-                    break;
-                case "face":
-                    inFace = true;
-                    break;
                 case "shading":
                     if (content.equals("1")) {
                         builder.doSmoothShading();
@@ -291,11 +290,9 @@ public class MQOParser {
         if (start < 0) {
             return null;
         }
-        int valueStart = start + prefix.length();
-        if (line.charAt(valueStart) == '"') {
-            return line.substring(valueStart, line.indexOf('"', valueStart + 1) + 1);
-        }
-        return line.substring(valueStart, line.indexOf(')', valueStart));
+        int val = start + prefix.length();
+        String result = line.substring(val, line.indexOf(')', val));
+        return unquote(result);
     }
 
     private static String unquote(String value) {
@@ -303,7 +300,7 @@ public class MQOParser {
     }
 
     private static float[] floats(String value) {
-        String[] parts = value.trim().split(" ");
+        String[] parts = value.split(" ");
         float[] result = new float[parts.length];
         for (int i = 0; i < parts.length; i++) {
             result[i] = Float.parseFloat(parts[i]);
