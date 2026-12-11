@@ -35,7 +35,6 @@ public class MQOParser {
             {0, 2, 4, 6},             // Y Z
             {0, 1, 2, 3, 4, 5, 6, 7}  // X Y Z
     };
-    private static final int[] NO_MIRROR = MIRROR_MASKS[0];
 
     public static void parse(final IModelBuilder builder) throws IOException {
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(builder.open(builder.getModelLoc()), StandardCharsets.UTF_8))) {
@@ -85,7 +84,7 @@ public class MQOParser {
         List<Material> materials = new ArrayList<>();
         Material fallbackMaterial = new Material(builder, "undefined");
         IntList vertexMap = new IntArrayList();
-        int[] mirrorMasks = NO_MIRROR;
+        int[] mirrorMasks = MIRROR_MASKS[0];
         float scaleX = 1, scaleY = 1, scaleZ = 1;
         float transX = 0, transY = 0, transZ = 0;
         float sinH = 0, cosH = 1, sinP = 0, cosP = 1, sinB = 0, cosB = 1;
@@ -140,7 +139,7 @@ public class MQOParser {
                 float x = Float.parseFloat(values[0]);
                 float y = Float.parseFloat(values[1]);
                 float z = Float.parseFloat(values[2]);
-                int[] masks = mirror != 0 ? mirrorMasks : NO_MIRROR;
+                int[] masks = mirror != 0 ? mirrorMasks : MIRROR_MASKS[0];
                 for (int mask : masks) {
                     float px = (mask & 1) != 0 ? -x : x, py = (mask & 2) != 0 ? -y : y, pz = (mask & 4) != 0 ? -z : z;
                     px *= scaleX; py *= scaleY; pz *= scaleZ;
@@ -188,7 +187,7 @@ public class MQOParser {
                     }
                 }
 
-                int[] masks = mirror != 0 ? mirrorMasks : NO_MIRROR;
+                int[] masks = mirror != 0 ? mirrorMasks : MIRROR_MASKS[0];
                 for (int copy = 0; copy < masks.length; copy++) {
                     boolean reverse = (Integer.bitCount(masks[copy]) & 1) != 0;
                     IModelBuilder.IFaceBuilder face = builder.newFace();
@@ -217,7 +216,7 @@ public class MQOParser {
                     }
                     builder.newModelGroup(unquote(name));
                     vertexMap.clear();
-                    mirrorMasks = NO_MIRROR;
+                    mirrorMasks = MIRROR_MASKS[0];
                     scaleX = scaleY = scaleZ = 1;
                     transX = transY = transZ = 0;
                     sinH = sinP = sinB = 0; cosH = cosP = cosB = 1;
