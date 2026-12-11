@@ -23,16 +23,17 @@ import java.util.zip.ZipInputStream;
 public class MQOParser {
     public static final String EXTENSION = "mqo";
     public static final String ZIP_EXTENSION = "mqoz";
-    // Mirror_axis bitmasks (x = 1, y = 2, z = 4)
+    // mirror_axis bitmasks, contain the copies need making
+    // X = 1, Y = 1 << 1, Z = 1 << 2
     private static final int[][] MIRROR_MASKS = {
-            {0},
-            {0, 1},
-            {0, 2},
-            {0, 1, 2, 3},
-            {0, 4},
-            {0, 1, 4, 5},
-            {0, 2, 4, 6},
-            {0, 1, 2, 3, 4, 5, 6, 7}
+            {0},                      // No mirror
+            {0, 1},                   // X
+            {0, 2},                   // Y
+            {0, 1, 2, 3},             // X Y (original + X copy + Y copy + X&Y copy)
+            {0, 4},                   // Z
+            {0, 1, 4, 5},             // X Z
+            {0, 2, 4, 6},             // Y Z
+            {0, 1, 2, 3, 4, 5, 6, 7}  // X Y Z
     };
     private static final int[] NO_MIRROR = MIRROR_MASKS[0];
 
