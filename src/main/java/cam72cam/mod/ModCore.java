@@ -15,7 +15,6 @@ import cam72cam.mod.text.Command;
 import cam72cam.mod.util.MinecraftFiles;
 import cam72cam.mod.util.ModCoreCommand;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Unit;
 import net.neoforged.api.distmarker.Dist;
@@ -27,7 +26,7 @@ import net.neoforged.fml.event.lifecycle.InterModEnqueueEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.FMLPaths;
-import net.neoforged.neoforge.client.config.NeoForgeClientConfig;
+import net.neoforged.fml.util.thread.EffectiveSide;
 import net.neoforged.neoforge.common.CreativeModeTabRegistry;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.Lazy;
@@ -88,6 +87,9 @@ public class ModCore {
     /** INIT Phase (Forge) */
     public void preInit(FMLCommonSetupEvent event) {
         logger = LogManager.getLogger();
+        if (EffectiveSide.get().isClient()) {
+            Config.getMaxTextureSize(); //populate
+        }
         proxy.event(ModEvent.INITIALIZE);
         hasResources = true;
     }
@@ -219,13 +221,10 @@ public class ModCore {
 
         @Override
         public void setup() {
-            if (Minecraft.getInstance() == null) {
-                // Instance can be null during data gen
-                return;
-            }
-            Config.getMaxTextureSize(); //populate
-
-            BuiltinPack.loadClientResources();
+            //Instance creation has been delayed since 1.21.8
+//            if (Minecraft.getInstance() == null) {
+//                return;
+//            }
 
             //Wrapper for lang format language files
             BuiltinPack.conditional(ident -> {

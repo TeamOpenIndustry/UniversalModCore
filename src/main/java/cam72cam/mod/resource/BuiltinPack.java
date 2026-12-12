@@ -18,6 +18,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
 
 import javax.annotation.Nullable;
 import java.io.ByteArrayInputStream;
@@ -110,7 +111,8 @@ public class BuiltinPack {
     /**
      * Internal
      */
-    public static void loadClientResources() {
+    @SubscribeEvent
+    public static void loadClientResources(AddPackFindersEvent event) {
         List<PackResources> packs = new ArrayList<>();
 
         for (ModCore.Mod mod : ModCore.instance.getLoadedMods()) {
@@ -119,12 +121,11 @@ public class BuiltinPack {
 
         PackResources pack = new InternalResourcePack();
         //Ensure people will get our result first via getResourceStream() and getLastResourceStream()
-        packs.add(1, pack);
+        packs.addFirst(pack);
         packs.add(pack);
 
-        Minecraft.getInstance().getResourcePackRepository().addPackFinder((consumer) -> {
+        event.addRepositorySource((consumer) -> {
             for (PackResources pack1 : packs) {
-                //TODO 1.21.1
                 PackLocationInfo info = new PackLocationInfo(pack1.packId(),
                                                              Component.literal(""),
                                                              PackSource.BUILT_IN,
