@@ -18,6 +18,7 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.fluids.FluidUtil;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -129,7 +130,6 @@ public class ItemStack {
         return other instanceof ItemStack && net.minecraft.world.item.ItemStack.matches(internal(), ((ItemStack)other).internal());
     }
 
-
     /** Compares: item, damage */
     public boolean is(ItemStack stack) {
         return net.minecraft.world.item.ItemStack.isSameItem(internal(), stack.internal());
@@ -197,7 +197,21 @@ public class ItemStack {
         internal().hurtAndBreak(i, (ServerLevel) player.internal.level(), player.internal, (s) -> {});
     }
 
+    /**
+     * Return the remainder that should be left in inventory when this stack's content is consumed, or {@link ItemStack#EMPTY} if this item doesn't have anything to leave
+     * <p>
+     * Think about milk bucket when crafting cakes
+     */
+    public ItemStack getRemainder() {
+        net.minecraft.world.item.ItemStack remainder = internal().getItem().getCraftingRemainder(internal());
+        if (remainder != net.minecraft.world.item.ItemStack.EMPTY) {
+            return new ItemStack(remainder);
+        }
+        return EMPTY;
+    }
+
     /** Completely null out the tag compound */
+    @ApiStatus.Internal
     public void clearTagCompound() {
         internal().set(DataComponents.CUSTOM_DATA, null);
     }

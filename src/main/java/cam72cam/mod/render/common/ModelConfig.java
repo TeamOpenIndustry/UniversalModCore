@@ -59,7 +59,7 @@ public class ModelConfig {
         return this;
     }
 
-    void apply(RenderState state, Model model) {
+    public void apply(RenderState state, Model model) {
         Texture albedo = pickLodSheet(model.getTextures(), defTex);
         state.texture(albedo != null ? albedo : defTex.synchronous(true));
 
@@ -84,7 +84,7 @@ public class ModelConfig {
             tex = lodMap.lastEntry().getValue();
         } else {
             Map.Entry<Integer, OBJTextureSheet> entry = lodMap.floorEntry(lod);
-            tex = (entry != null ? entry : lodMap.firstEntry()).getValue();
+            tex = (entry != null ? entry : lodMap.lastEntry()).getValue();
         }
 
         if (waitForRightTexLoad) {

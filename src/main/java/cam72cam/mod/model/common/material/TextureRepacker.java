@@ -4,6 +4,7 @@ import cam72cam.mod.Config;
 import cam72cam.mod.ModCore;
 import cam72cam.mod.model.common.mesh.IModelBuilder;
 import cam72cam.mod.model.common.util.ImageUtils;
+import cam72cam.mod.model.common.util.MalformedModelException;
 import cam72cam.mod.resource.Identifier;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.tuple.Pair;
@@ -21,10 +22,9 @@ import java.util.stream.Collectors;
 
 /* primer: https://codeincomplete.com/articles/bin-packing/ */
 public class TextureRepacker {
-    //ARGB
-    private static final int normalFallback;
-    private static final int specularFallback;
-    private static final int albedoFallback;
+    private static final Color normalFallback = new Color(0xFF8080FF, false);
+    private static final Color specularFallback = new Color(0xFF000000, false);
+    private Identifier modelLoc;
 
     private int width = 0;
     private int height = 0;
@@ -41,12 +41,6 @@ public class TextureRepacker {
     public final Map<String, Supplier<BufferedImage>> textures = new HashMap<>();
     public final Map<String, Supplier<BufferedImage>> speculars = new HashMap<>();
     public final Map<String, Supplier<BufferedImage>> normals = new HashMap<>();
-
-    static {
-        normalFallback = 0xFF8080FF;
-        specularFallback = 0xFF000000;
-        albedoFallback = 0xFFFFFFFF;
-    }
 
     private final Map<String, BufferedImage> imageCache = new HashMap<>();
 
@@ -90,13 +84,14 @@ public class TextureRepacker {
         public Node(List<Material> materials) {
             this.materials = materials;
             Material first = materials.get(0);
-            // size is one tile; width/height is the full tiled region.
-            // Textured materials use the dimensions read by Material.populateSize; untextured
-            // and missing-texture materials fall back to the 16x16 default.
+            // size is one tile and width/height is the full tiled region.
+            // Textured materials use the dimensions read by Material.populateSize
+            // Untextured materials fall back to the 16x16 default
             this.size = new Dimension(first.width, first.height);
             this.width = materials.stream().mapToInt(x -> x.copiesOnU).max().getAsInt() * size.width;
             this.height = materials.stream().mapToInt(x -> x.copiesOnV).max().getAsInt() * size.height;
-            this.material = first.texAlbedo != null ? first : null;
+            // Quick lookup to representative material
+            this.material = first;
         }
 
         public Node(int width, int height) {
@@ -174,7 +169,7 @@ public class TextureRepacker {
             }
         }
 
-        public void draw(int x, int y, Graphics2D graphics, String variant, Function<Material, String> texlu, int fallbackColor, boolean isFatal) {
+        public void draw(int x, int y, Graphics2D graphics, String variant, Function<Material, String> texlu, PBRType type) {
             if (materials == null) {
                 graphics.setColor(Color.BLACK);
                 graphics.fillRect(x, y, width, height);
@@ -182,74 +177,44 @@ public class TextureRepacker {
             }
 
             BufferedImage image = null;
-            if (material != null) {
-                String path = texlu.apply(material);
-                if (path != null) {
-                    image = getCachedImage(path, variant);
-                    if (image == null && isFatal) {
-                        // Only the albedo channel is fatal; missing specular/normal is silent.
-                        throw new RuntimeException("Missing texture: " + path);
+            String path = texlu.apply(material);
+            if (path != null) {
+                image = getCachedImage(path, variant);
+                if (type == PBRType.ALBEDO) {
+                    if (image == null) {
+                        // Only the albedo channel is fatal
+                        throw new MalformedModelException("Model %s has a defined base color texture %s but cannot be read", modelLoc, path);
                     }
-                }
-            }
-            if (image == null) {
-                // Untextured, or a missing specular/normal channel: solid tile, drawn copiesU*copiesV times.
-                image = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_ARGB);
-                for (int px = 0; px < size.width; px++) {
-                    for (int py = 0; py < size.height; py++) {
-                        image.setRGB(px, py, fallbackColor);
-                    }
+                    image = ImageUtils.tint(image, material);
                 }
             }
 
             int copiesU = materials.stream().mapToInt(m -> m.copiesOnU).max().getAsInt();
             int copiesV = materials.stream().mapToInt(m -> m.copiesOnV).max().getAsInt();
+            // Untextured albedo tiles use the material color and specular/normal use the fallback color.
+            Color col;
+            if (type == PBRType.ALBEDO) {
+                col = new Color(material.r, material.g, material.b, material.a);
+            } else {
+                col = type == PBRType.SPECULAR ? specularFallback : normalFallback;
+            }
+            graphics.setColor(col);
             for (int cU = 0; cU < copiesU; cU++) {
                 for (int cV = 0; cV < copiesV; cV++) {
-                    graphics.drawImage(image, x + image.getWidth() * cU, y + image.getHeight() * cV, null);
+                    if (image == null) {
+                        // Untextured, or a missing specular/normal channel, draw solid tiles
+                        graphics.fillRect(x + size.width * cU, y + size.height * cV, size.width, size.height);
+                    } else {
+                        graphics.drawImage(image, x + image.getWidth() * cU, y + image.getHeight() * cV, null);
+                    }
                 }
             }
             if (right != null) {
-                right.draw(x + width, y, graphics, variant, texlu, fallbackColor, isFatal);
+                right.draw(x + width, y, graphics, variant, texlu, type);
             }
             if (down != null) {
-                down.draw(x, y + height, graphics, variant, texlu, fallbackColor, isFatal);
+                down.draw(x, y + height, graphics, variant, texlu, type);
             }
-        }
-    }
-
-    public static class UVConverter {
-        private final int x;
-        private final int y;
-        private final int width;
-        private final int height;
-        private final int copiesU;
-        private final int copiesV;
-        private final int sheetWidth;
-        private final int sheetHeight;
-
-        public UVConverter(int x, int y, int width, int height, int copiesU, int copiesV, int sheetWidth, int sheetHeight) {
-            this.x = x;
-            this.y = y;
-            this.width = width;
-            this.height = height;
-            this.copiesU = copiesU;
-            this.copiesV = copiesV;
-            this.sheetWidth = sheetWidth;
-            this.sheetHeight = sheetHeight;
-        }
-
-        public float convertU(float u) {
-            float originU = x / (float) sheetWidth;
-            float offsetU = u * (float) this.width / sheetWidth;
-            return originU + offsetU;
-        }
-
-        public float convertV(float v) {
-            //flipV
-            float originV = 1 - ((y + height * copiesV) / (float) sheetHeight);
-            float offsetV = v * ((float) this.height / sheetHeight);
-            return 1 - (originV + offsetV);
         }
     }
 
@@ -258,7 +223,7 @@ public class TextureRepacker {
         if (materials.isEmpty()) {
             return;
         }
-        Identifier modelLoc = builder.getModelLoc();
+        this.modelLoc = builder.getModelLoc();
 
         this.locationResolver = str -> builder.getModelLoc().getRelative(str);
         this.lookup = p -> {
@@ -273,7 +238,9 @@ public class TextureRepacker {
         materials.forEach(Material::populateSize);
 
         List<Node> inputNodes = materials.stream()
-                                         .collect(Collectors.groupingBy(k -> k.texAlbedo == null ? k.name : k.texAlbedo)).values().stream()
+                                         //                             Packed color and (optional) albedo texture
+                                         .collect(Collectors.groupingBy(k -> (k.texAlbedo == null ? "" : k.texAlbedo) + '\0' + k.getPackedColor()))
+                                         .values().stream()
                                          .map(Node::new)
                                          .sorted(Comparator.comparingInt(x -> -10000 * x.height + x.width))
                                          .collect(Collectors.toList());
@@ -314,34 +281,21 @@ public class TextureRepacker {
         this.hasNormal = materials.stream().anyMatch(x -> x.texNormal != null && modelLoc.getRelative(x.texNormal).canLoad());
 
         for (String variant : variants) {
-            textures.put(variant, sheet(modelLoc, variant, m -> m.texAlbedo, "albedo", true));
+            textures.put(variant, sheet(modelLoc, variant, m -> m.texAlbedo, PBRType.ALBEDO));
             if (hasSpecular) {
-                speculars.put(variant, sheet(modelLoc, variant, m -> m.texSpecular, "specular", false));
+                speculars.put(variant, sheet(modelLoc, variant, m -> m.texSpecular, PBRType.SPECULAR));
             }
             if (hasNormal) {
-                normals.put(variant, sheet(modelLoc, variant, m -> m.texNormal, "normal", false));
+                normals.put(variant, sheet(modelLoc, variant, m -> m.texNormal, PBRType.NORMAL));
             }
         }
-        imageCache.clear();
     }
 
-    private Supplier<BufferedImage> sheet(Identifier ident, String variant, Function<Material, String> texlu, String type, boolean isFatal) {
-        int fallbackColor;
-        switch (type) {
-            case "normal":
-                fallbackColor = normalFallback;
-                break;
-            case "specular":
-                fallbackColor = specularFallback;
-                break;
-            case "albedo":
-            default:
-                fallbackColor = albedoFallback;
-        }
+    private Supplier<BufferedImage> sheet(Identifier ident, String variant, Function<Material, String> texlu, PBRType type) {
         return () -> {
             BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
             Graphics2D graphics = image.createGraphics();
-            rootNode.draw(0, 0, graphics, variant, texlu, fallbackColor, isFatal);
+            rootNode.draw(0, 0, graphics, variant, texlu, type);
             if (needsScaling()) {
                 int originalWidth = image.getWidth();
                 int originalHeight = image.getHeight();
@@ -370,5 +324,18 @@ public class TextureRepacker {
 
     public boolean hasNormal() {
         return hasNormal;
+    }
+
+    public void clearCache() {
+        imageCache.clear();
+    }
+
+    enum PBRType {
+        ALBEDO, SPECULAR, NORMAL;
+
+        @Override
+        public String toString() {
+            return name().toLowerCase();
+        }
     }
 }
