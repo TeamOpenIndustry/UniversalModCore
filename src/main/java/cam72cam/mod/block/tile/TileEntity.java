@@ -63,7 +63,7 @@ import java.util.function.Supplier;
 /**
  * TileEntity is an internal class that should only be extended when you need to implement
  * an interface.
- *
+ * <p>
  * If you need to create a standard tile entity and wound up here, take a look at BlockEntity instead.
  *
  * @see BlockEntity
@@ -334,6 +334,11 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
             level.sendBlockUpdated(getBlockPos(), level.getBlockState(getBlockPos()), level.getBlockState(getBlockPos()), 1 + 2 + 8);
             level.updateNeighborsAt(worldPosition, level.getBlockState(getBlockPos()).getBlock());
         }
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos p_394577_, BlockState p_394161_) {
+        this.instance.onBreak();
     }
 
     /* Forge Overrides */

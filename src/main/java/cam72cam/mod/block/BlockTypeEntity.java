@@ -25,7 +25,7 @@ import javax.annotation.Nullable;
 
 /**
  * Extension to BlockType that integrates with BlockEntities.
- *
+ * <p>
  * Most if not all of the functions exposed are now redirected to the block entity (break/pick/etc...)
  */
 public abstract class BlockTypeEntity extends BlockType {
@@ -92,14 +92,6 @@ public abstract class BlockTypeEntity extends BlockType {
     Add block data to normal block calls
 
      */
-
-    @Override
-    public final void onBreak(World world, Vec3i pos) {
-        BlockEntity instance = getInstance(world, pos);
-        if (instance != null) {
-            instance.onBreak();
-        }
-    }
 
     @Override
     public final boolean onClick(World world, Vec3i pos, Player player, Player.Hand hand, Facing facing, Vec3d hit) {

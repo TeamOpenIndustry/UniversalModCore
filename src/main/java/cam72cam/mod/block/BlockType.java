@@ -202,7 +202,6 @@ public abstract class BlockType {
         /** Called server side at the end of the block break call chain as cleanup */
         @Override
         public void affectNeighborsAfterRemoval(BlockState state, ServerLevel world, BlockPos pos, boolean isMoving) {
-            BlockType.this.onBreak(World.get(world), new Vec3i(pos));
             super.affectNeighborsAfterRemoval(state, world, pos, isMoving);
         }
 
