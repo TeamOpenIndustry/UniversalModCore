@@ -20,19 +20,10 @@ public class DirectDraw {
             ShaderInstance shader = RenderSystem.getShader();
             RenderSystem.setShader(GameRenderer::getPositionTexColorNormalShader);
 
-            //Add missing state
-            if (state.color != null) {
-                for (VertexBuilder vert : verts) {
-                    if (vert.r == null) {
-                        vert.color(state.color[0], state.color[1], state.color[2], state.color[3]);
-                    }
-                }
-            }
-
             try (With ctx = RenderContext.apply(state)) {
                 builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL);
                 for (VertexBuilder vert : verts) {
-                    vert.draw(builder);
+                    vert.draw(builder, state);
                 }
                 builder.end();
                 BufferUploader.end(builder);
@@ -97,7 +88,7 @@ public class DirectDraw {
             return this;
         }
 
-        private void draw(BufferBuilder builder) {
+        private void draw(BufferBuilder builder, RenderState state) {
             VertexConsumer part = builder.vertex(x, y, z);
             if (u != null) {
                 part = part.uv(u, v);
@@ -106,6 +97,8 @@ public class DirectDraw {
             }
             if (r != null) {
                 part = part.color(r, g, b, a);
+            } else if (state.color != null) {
+                part = part.color(state.color[0], state.color[1], state.color[2], state.color[3]);
             } else {
                 part = part.color(1, 1, 1, 1);
             }
