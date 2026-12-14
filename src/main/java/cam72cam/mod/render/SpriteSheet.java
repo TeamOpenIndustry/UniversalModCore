@@ -6,7 +6,6 @@ import cam72cam.mod.resource.Identifier;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.*;
-import org.lwjgl.opengl.GL11;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -34,7 +33,7 @@ public class SpriteSheet {
      * Create new blank sheet and add slots to unallocated
      */
     private void allocateSheet() {
-        int sheetSize = Math.min(1024, GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE));
+        int sheetSize = Math.min(1024, RenderSystem.getDevice().getMaxTextureSize());
         GpuTexture tex = RenderSystem.getDevice().createTexture("UMC",
                                                                 GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT,
                                                                 TextureFormat.RGBA8, sheetSize, sheetSize, 1, 1);
@@ -61,13 +60,28 @@ public class SpriteSheet {
             if (unallocated.isEmpty()) {
                 allocateSheet();
             }
-            sprites.put(id, unallocated.remove(0));
+            sprites.put(id, unallocated.removeFirst());
         }
         SpriteInfo sprite = sprites.get(id);
         //Pixels are tightly packed RGBA, upload them straight into this sprite's slot in the sheet
         RenderSystem.getDevice().createCommandEncoder().writeToTexture(sprite.view.texture(),
                                                                        pixels.asIntBuffer(), NativeImage.Format.RGBA,
                                                                        0, 0, sprite.uPx, sprite.vPx, spriteSize, spriteSize);
+    }
+
+    /**
+     * Allocate a slot in the sheet and copy from an existing sheet
+     */
+    void copySprite(Identifier id, GpuTexture source) {
+        if (!sprites.containsKey(id)) {
+            if (unallocated.isEmpty()) {
+                allocateSheet();
+            }
+            sprites.put(id, unallocated.removeFirst());
+        }
+        SpriteInfo sprite = sprites.get(id);
+        RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(source, sprite.view.texture(),
+                0, sprite.uPx, sprite.vPx, 0, 0, spriteSize, spriteSize);
     }
 
     /**

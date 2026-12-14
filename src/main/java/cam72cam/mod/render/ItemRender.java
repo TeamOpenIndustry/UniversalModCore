@@ -23,16 +23,15 @@ import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.serialization.MapCodec;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
-import net.minecraft.client.resources.model.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
+import org.jetbrains.annotations.ApiStatus;
 import org.joml.Vector3f;
 import org.lwjgl.BufferUtils;
 
@@ -214,12 +213,13 @@ public class ItemRender {
                 iconSheet.setSprite(id, buff);
                 return;
             } catch (IOException e) {
-                e.printStackTrace();
+                ModCore.catching(e);
             }
         }
 
-        RenderTargetDescriptor descriptor = new RenderTargetDescriptor(width, height, true, 0x00000000, true);
+        RenderTargetDescriptor descriptor = new RenderTargetDescriptor(width, height, true, 0x00000000);
         RenderTarget fb = descriptor.allocate();
+        descriptor.prepare(fb);
 
         RenderState state = new RenderState();
         state.model_view().setIdentity();
@@ -228,7 +228,8 @@ public class ItemRender {
         GpuTextureView oldColorOverride = RenderSystem.outputColorTextureOverride;
         GpuTextureView oldDepthOverride = RenderSystem.outputDepthTextureOverride;
         RenderSystem.outputColorTextureOverride = fb.getColorTextureView();
-        RenderSystem.outputDepthTextureOverride = fb.useDepth ? fb.getDepthTextureView() : null;
+        RenderSystem.outputDepthTextureOverride = fb.getDepthTextureView();
+
         try (With with = RenderContext.apply(state)) {
             model.renderCustom(new RenderState().stage(RenderContext.Stage.ITEM_SPRITE_TEX));
         } finally {
@@ -237,41 +238,32 @@ public class ItemRender {
         }
 
         GpuTexture result = fb.getColorTexture();
-        GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "Sprite buffer", 9, width * height * result.getFormat().pixelSize());
+        // GuiRenderer can cache this item in its own atlas before the readback callback runs.
+        iconSheet.copySprite(id, result);
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.copyTextureToBuffer(result,
-                                    buffer,
-                                    0,
+        GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "UMC sprite readback",
+                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ,  width * height * result.getFormat().pixelSize());
+
+        encoder.copyTextureToBuffer(result, buffer, 0,
                                     () -> {
-                                        Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
-                                        ByteBuffer buff = ByteBuffer.allocateDirect(4 * width * height);
-                                        try (GpuBuffer.MappedView gpubuffer$mappedview = encoder.mapBuffer(buffer, true, false)) {
-                                            ByteBuffer pixels = gpubuffer$mappedview.data();
-                                            int pixelSize = result.getFormat().pixelSize();
-                                            for (int y = 0; y < height; y++) {
-                                                for (int x = 0; x < width; x++) {
-                                                    //Target format is RGBA8, so the bytes are already R,G,B,A
-                                                    //(row-major, matching the old glReadPixels layout)
-                                                    int offset = (x + y * width) * pixelSize;
-                                                    buff.put(pixels.get(offset)).put(pixels.get(offset + 1)).put(pixels.get(offset + 2)).put(pixels.get(offset + 3));
-                                                }
-                                            }
+                                        if (buffer.isClosed()) return;
+                                        try (buffer; GpuBuffer.MappedView mapped = encoder.mapBuffer(buffer, true, false)) {
+                                            // RGBA
+                                            byte[] pixels = new byte[width * height * result.getFormat().pixelSize()];
+                                            mapped.data().get(pixels);
+                                            Files.write(sprite.toPath(), pixels);
+                                        } catch (IOException ex) {
+                                            ModCore.catching(ex);
                                         }
-                                        buffer.close();
-                                        buff.flip();
-                                        iconSheet.setSprite(id, buff);
-                                        buff.rewind();
-                                        byte[] data = new byte[buff.remaining()];
-                                        buff.get(data);
-                                        try {
-                                            Files.write(sprite.toPath(), data);
-                                        } catch (IOException e) {
-                                            ModCore.catching(e);
-                                            sprite.delete();
-                                        }
-                                        Minecraft.getInstance().gameRenderer.lightTexture().turnOffLightLayer();
-                                    },
-                                    0);
+                                    }, 0);
+        descriptor.free(fb);
+
+    }
+
+    @ApiStatus.Internal
+    public static boolean hasSpecialModel(ItemStack stack) {
+        IItemModel model = reg.get(stack.internal().getItem());
+        return model != null && !(model instanceof ISpriteItemModel);
     }
 
     static class UMCItemModelRenderer implements SpecialModelRenderer<ItemStack> {
@@ -324,13 +316,20 @@ public class ItemRender {
         }
 
         @Override
-        public void getExtents(Set<Vector3f> p_428206_) {
-            //TODO 1.21.6???
+        public void getExtents(Set<Vector3f> extents) {
+            // SpecialModelRenderer asks for shared extents before supplying the individual item.
+            for (int x = 0; x <= 1; x++) {
+                for (int y = 0; y <= 1; y++) {
+                    for (int z = 0; z <= 1; z++) {
+                        extents.add(new Vector3f(x, y, z));
+                    }
+                }
+            }
         }
 
         @Override
-        public ItemStack extractArgument(net.minecraft.world.item.ItemStack p_387212_) {
-            return new ItemStack(p_387212_);
+        public ItemStack extractArgument(net.minecraft.world.item.ItemStack stack) {
+            return new ItemStack(stack);
         }
 
         record Unbaked(Void data) implements SpecialModelRenderer.Unbaked {

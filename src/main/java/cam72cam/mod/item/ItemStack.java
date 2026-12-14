@@ -130,6 +130,15 @@ public class ItemStack {
         return other instanceof ItemStack && net.minecraft.world.item.ItemStack.matches(internal(), ((ItemStack)other).internal());
     }
 
+    @Override
+    public int hashCode() {
+        net.minecraft.world.item.ItemStack stack = internal();
+        if (stack.isEmpty()) {
+            return 0;
+        }
+        return 67 * net.minecraft.world.item.ItemStack.hashItemAndComponents(stack) + stack.getCount();
+    }
+
     /** Compares: item, damage */
     public boolean is(ItemStack stack) {
         return net.minecraft.world.item.ItemStack.isSameItem(internal(), stack.internal());
