@@ -61,26 +61,6 @@ public class Matrix4
 	{
 		set(mat);
 	}
-	/*
-	public Matrix4(Matrix4f mat)
-	{
-		m00 = mat.m00;
-		m01 = mat.m01;
-		m02 = mat.m02;
-		m03 = mat.m03;
-		m10 = mat.m10;
-		m11 = mat.m11;
-		m12 = mat.m12;
-		m13 = mat.m13;
-		m20 = mat.m20;
-		m21 = mat.m21;
-		m22 = mat.m22;
-		m23 = mat.m23;
-		m30 = mat.m30;
-		m31 = mat.m31;
-		m32 = mat.m32;
-		m33 = mat.m33;
-	}*/
 
 	public Matrix4(Facing facing)
 	{
@@ -110,22 +90,17 @@ public class Matrix4
 	}
 
 	public Matrix4(Matrix4f mat) {
-		m00 = mat.m00;
-		m01 = mat.m01;
-		m02 = mat.m02;
-		m03 = mat.m03;
-		m10 = mat.m10;
-		m11 = mat.m11;
-		m12 = mat.m12;
-		m13 = mat.m13;
-		m20 = mat.m20;
-		m21 = mat.m21;
-		m22 = mat.m22;
-		m23 = mat.m23;
-		m30 = mat.m30;
-		m31 = mat.m31;
-		m32 = mat.m32;
-		m33 = mat.m33;
+		m00 = mat.m00; m01 = mat.m01; m02 = mat.m02; m03 = mat.m03;
+		m10 = mat.m10; m11 = mat.m11; m12 = mat.m12; m13 = mat.m13;
+		m20 = mat.m20; m21 = mat.m21; m22 = mat.m22; m23 = mat.m23;
+		m30 = mat.m30; m31 = mat.m31; m32 = mat.m32; m33 = mat.m33;
+	}
+
+	public Matrix4(org.joml.Matrix4f mat) {
+		m00 = mat.m00(); m01 = mat.m10(); m02 = mat.m20(); m03 = mat.m30();
+		m10 = mat.m01(); m11 = mat.m11(); m12 = mat.m21(); m13 = mat.m31();
+		m20 = mat.m02(); m21 = mat.m12(); m22 = mat.m22(); m23 = mat.m32();
+		m30 = mat.m03(); m31 = mat.m13(); m32 = mat.m23(); m33 = mat.m33();
 	}
 
 	public Matrix4 setIdentity()

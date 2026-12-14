@@ -2,19 +2,16 @@ package cam72cam.mod.render.opengl;
 
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.render.OptiFine;
-import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.util.Lazy;
-import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fStack;
 import org.joml.Matrix4f;
 import util.Matrix4;
 
 import javax.annotation.Nullable;
 import java.awt.geom.Rectangle2D;
-import java.nio.ByteBuffer;
 import java.util.function.Consumer;
 
 public class RenderState {
@@ -43,58 +40,10 @@ public class RenderState {
     protected OptiFine.Shaders shader;
     protected RenderContext.Stage stage = RenderContext.Stage.NONE;
 
-    private static float[] mbuf = new float[16];
-
     //Avoid potential server-side load
-    private static final Lazy<Consumer<RenderState>> clientInitializer = Lazy.of(() -> (state) -> {
-        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        if (!RenderSystem.isOnRenderThread()) {
-            return;
-        }
-
-        RenderSystem.getModelViewMatrix().get(mbuf);
-        state.model_view = new Matrix4(
-                mbuf[0],
-                mbuf[1],
-                mbuf[2],
-                mbuf[3],
-                mbuf[4],
-                mbuf[5],
-                mbuf[6],
-                mbuf[7],
-                mbuf[8],
-                mbuf[9],
-                mbuf[10],
-                mbuf[11],
-                mbuf[12],
-                mbuf[13],
-                mbuf[14],
-                mbuf[15]
-        ).transpose();
-
-        //TODO 1.21.8
-//        ByteBuffer buffer = encoder.mapBuffer(RenderSystem.getProjectionMatrixBuffer().buffer(), true, false).data();
-//        buffer.asFloatBuffer().get(mbuf);
-//        state.projection = new Matrix4(
-//                mbuf[0],
-//                mbuf[1],
-//                mbuf[2],
-//                mbuf[3],
-//                mbuf[4],
-//                mbuf[5],
-//                mbuf[6],
-//                mbuf[7],
-//                mbuf[8],
-//                mbuf[9],
-//                mbuf[10],
-//                mbuf[11],
-//                mbuf[12],
-//                mbuf[13],
-//                mbuf[14],
-//                mbuf[15]
-//        ).transpose();
-        state.projection = new Matrix4().setIdentity();
-    });
+    // Projection is inherited from the active pass until projection() is explicitly requested.
+    private static final Lazy<Consumer<RenderState>> clientInitializer = Lazy.of(() ->
+            state -> state.model_view = new Matrix4(RenderSystem.getModelViewMatrix()));
 
     public RenderState() {
         if (FMLEnvironment.dist.isClient() && RenderSystem.isOnRenderThread()) {
@@ -103,58 +52,13 @@ public class RenderState {
     }
 
     public RenderState(PoseStack stack) {
-        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        Matrix4f tmp = new Matrix4f(RenderSystem.getModelViewMatrix());
-        tmp.mul(stack.last().pose());
-        tmp.get(mbuf);
-        this.model_view = new Matrix4(
-                mbuf[0],
-                mbuf[1],
-                mbuf[2],
-                mbuf[3],
-                mbuf[4],
-                mbuf[5],
-                mbuf[6],
-                mbuf[7],
-                mbuf[8],
-                mbuf[9],
-                mbuf[10],
-                mbuf[11],
-                mbuf[12],
-                mbuf[13],
-                mbuf[14],
-                mbuf[15]
-        ).transpose();
-
-        this.projection = new Matrix4().setIdentity();
+        model_view = new Matrix4(new Matrix4f(RenderSystem.getModelViewMatrix())
+                                         .mul(stack.last().pose()));
     }
 
-    // Gui
     public RenderState(Matrix3x2fStack stack) {
-        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        Matrix4f tmp = new Matrix4f(RenderSystem.getModelViewMatrix());
-        tmp.mul(stack.get(new Matrix3x2f()));
-        tmp.get(mbuf);
-        this.model_view = new Matrix4(
-                mbuf[0],
-                mbuf[1],
-                mbuf[2],
-                mbuf[3],
-                mbuf[4],
-                mbuf[5],
-                mbuf[6],
-                mbuf[7],
-                mbuf[8],
-                mbuf[9],
-                mbuf[10],
-                mbuf[11],
-                mbuf[12],
-                mbuf[13],
-                mbuf[14],
-                mbuf[15]
-        ).transpose();
-
-        this.projection = new Matrix4().setIdentity();
+        model_view = new Matrix4(new Matrix4f(RenderSystem.getModelViewMatrix())
+                                         .mul(stack));
     }
 
     private RenderState(RenderState ctx) {

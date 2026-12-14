@@ -80,15 +80,17 @@ public class RenderContext {
         if (state.model_view != null) {
             Matrix4f oldModelView = new Matrix4f(RenderSystem.getModelViewMatrix());
             restore.add(() -> RenderSystem.getModelViewMatrix().set(oldModelView));
-            Matrix4f target = state.model_view.copy().transpose().convertToMoj();
-            RenderSystem.getModelViewMatrix().set(target);
+            RenderSystem.getModelViewMatrix().set(state.model_view.convertToMoj().transpose());
         }
 
         if (state.projection != null) {
-            RenderSystem.backupProjectionMatrix();
-            restore.add(RenderSystem::restoreProjectionMatrix);
-            Matrix4f target = state.projection.copy().transpose().convertToMoj();
-            RenderSystem.setProjectionMatrix(projectionBuffer.getBuffer(target), ProjectionType.PERSPECTIVE);
+            // Vanilla's backupProjectionMatrix has one slot. A nested sprite bake needs its own slice.
+            GpuBufferSlice previous = RenderSystem.getProjectionMatrixBuffer();
+            ProjectionType type = RenderSystem.getProjectionType();
+            PerspectiveProjectionMatrixBuffer projection = new PerspectiveProjectionMatrixBuffer("UMC");
+            restore.add(projection::close);
+            restore.add(() -> RenderSystem.setProjectionMatrix(previous, type));
+            RenderSystem.setProjectionMatrix(projection.getBuffer(state.projection.convertToMoj().transpose()), type);
         }
 
         if (state.texture != null && state.texture != NO_TEXTURE) {
