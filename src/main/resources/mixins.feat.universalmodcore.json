@@ -23,6 +23,8 @@
     "iris_pbr.MixinDeferredWorldRenderingPipeline",
     "iris_pbr.MixinNewWorldRenderingPipeline",
     "oversized_items.MixinGuiItemRenderState",
+    "pipeline_access.MixinGlBuffer",
+    "pipeline_access.MixinGlCommandEncoder",
     "pipeline_access.MixinGlRenderPass",
     "sprite_total_size.MixinTextureAtlasSprite"
   ]

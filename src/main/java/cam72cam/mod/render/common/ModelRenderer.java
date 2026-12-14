@@ -7,7 +7,6 @@ import cam72cam.mod.model.obj.VertexBuffer;
 import cam72cam.mod.render.opengl.RenderState;
 import cam72cam.mod.render.opengl.VBO;
 import cam72cam.mod.util.With;
-import org.lwjgl.opengl.GL11;
 
 import java.util.*;
 import java.lang.ref.WeakReference;
@@ -168,13 +167,13 @@ public class ModelRenderer extends VBO {
                 } else if (info.faceStart == stop) {
                     stop = info.faceEnd + 1;
                 } else {
-                    GL11.glDrawArrays(GL11.GL_TRIANGLES, start * 3, (stop - start) * 3);
+                    drawRange(start * 3, (stop - start) * 3);
                     start = info.faceStart;
                     stop = info.faceEnd + 1;
                 }
             }
             if (start != -1) {
-                GL11.glDrawArrays(GL11.GL_TRIANGLES, start * 3, (stop - start) * 3);
+                drawRange(start * 3, (stop - start) * 3);
             }
         }
 

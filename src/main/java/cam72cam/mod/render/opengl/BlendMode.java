@@ -4,16 +4,11 @@ import cam72cam.mod.util.With;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.platform.DestFactor;
 import com.mojang.blaze3d.platform.SourceFactor;
-import com.mojang.blaze3d.systems.RenderSystem;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.ARBImaging;
 import org.lwjgl.opengl.GL32;
 
 import java.nio.FloatBuffer;
-import java.util.function.Function;
-
-import static cam72cam.mod.render.opengl.RenderContext.applyBool;
-import static cam72cam.mod.render.opengl.RenderContext.checkError;
 
 public class BlendMode {
     public static final int GL_ZERO = GL32.GL_ZERO;
@@ -33,7 +28,7 @@ public class BlendMode {
 
     boolean enabled;
     BlendFunction function;
-    private Function<With, With> apply;
+    private float[] blendColor;
 
     private static FloatBuffer fourFloatBuffer;
     public static final BlendMode OPAQUE = new BlendMode(false);
@@ -46,7 +41,7 @@ public class BlendMode {
         this(true);
         SourceFactor sColor = toSrcFactor(srcColor);
         DestFactor dColor = toDestFactor(dstColor);
-        function = new BlendFunction(sColor, dColor, SourceFactor.SRC_ALPHA, DestFactor.DST_ALPHA);
+        function = new BlendFunction(sColor, dColor);
     }
 
     public BlendMode(int srcColor, int dstColor, int srcAlpha, int dstAlpha) {
@@ -59,17 +54,17 @@ public class BlendMode {
     }
 
     public BlendMode constantColor(float r, float g, float b, float a) {
-        function = new BlendFunction(SourceFactor.CONSTANT_COLOR, DestFactor.CONSTANT_COLOR, SourceFactor.CONSTANT_ALPHA, DestFactor.CONSTANT_ALPHA);
-        apply = w -> {
-            if (fourFloatBuffer == null) {
-                fourFloatBuffer = BufferUtils.createFloatBuffer(16);
-            }
-            GL32.glGetFloatv(ARBImaging.GL_BLEND_COLOR, fourFloatBuffer);
-            float[] oldColor = new float[] {fourFloatBuffer.get(0), fourFloatBuffer.get(1), fourFloatBuffer.get(2), fourFloatBuffer.get(3)};
-            GL32.glBlendColor(r,g,b,a);
-            return w.and(() -> GL32.glBlendColor(oldColor[0], oldColor[1], oldColor[2], oldColor[3]));
-        };
+        blendColor = new float[] { r, g, b, a };
         return this;
+    }
+
+    With applyConstantColor() {
+        if (blendColor == null) return () -> {};
+        if (fourFloatBuffer == null) fourFloatBuffer = BufferUtils.createFloatBuffer(4);
+        GL32.glGetFloatv(ARBImaging.GL_BLEND_COLOR, fourFloatBuffer);
+        float r = fourFloatBuffer.get(0), g = fourFloatBuffer.get(1), b = fourFloatBuffer.get(2), a = fourFloatBuffer.get(3);
+        GL32.glBlendColor(blendColor[0], blendColor[1], blendColor[2], blendColor[3]);
+        return () -> GL32.glBlendColor(r, g, b, a);
     }
 
     private SourceFactor toSrcFactor(int glConst) {

@@ -76,13 +76,13 @@ public class OBJRender extends VBO {
                 } else if (info.faceStart == stop) {
                     stop = info.faceStop + 1;
                 } else {
-                    GL32.glDrawArrays(GL32.GL_TRIANGLES, start * 3, (stop - start) * 3);
+                    drawRange(start * 3, (stop - start) * 3);
                     start = info.faceStart;
                     stop = info.faceStop + 1;
                 }
             }
             if (start != stop) {
-                GL32.glDrawArrays(GL32.GL_TRIANGLES, start * 3, (stop - start) * 3);
+                drawRange(start * 3, (stop - start) * 3);
             }
             RenderContext.checkError();
         }

@@ -5,7 +5,6 @@ import cam72cam.mod.render.opengl.RenderState;
 import cam72cam.mod.render.opengl.Texture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import net.irisshaders.iris.mixinterface.GpuTextureInterface;
-import net.irisshaders.iris.pbr.texture.PBRTextureManager;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -27,26 +26,19 @@ public class MixinNewWorldRenderingPipeline {
     @Shadow
     private int currentSpecularTexture;
 
-    @Shadow
-    private boolean shouldBindPBR;
-
-    @Shadow
-    private boolean isRenderingWorld;
-
-    @Inject(method = "onSetShaderTexture", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "onSetShaderTexture", at = @At(value = "INVOKE", target = "Lnet/irisshaders/iris/pbr/texture/PBRTextureManager;notifyPBRTexturesChanged()V"))
     public void onSetPBRTex(GpuTextureView id, CallbackInfo ci) {
-        if (this.shouldBindPBR && this.isRenderingWorld) {
-            if (RenderContext.currentState.get() != null) {
-                RenderState state = RenderContext.currentState.get();
-                if (state.getNormals() != Texture.NO_TEXTURE && state.getNormals() != null && !state.getNormals().getTexView().isClosed()) {
-                    currentNormalTexture = ((GpuTextureInterface) state.getNormals().getTexView().texture()).iris$getGlId();
-                }
-                if (state.getSpecular() != Texture.NO_TEXTURE && state.getSpecular() != null && !state.getSpecular().getTexView().isClosed()) {
-                    currentSpecularTexture = ((GpuTextureInterface) state.getSpecular().getTexView().texture()).iris$getGlId();
-                }
-
-                PBRTextureManager.notifyPBRTexturesChanged();
-                ci.cancel();
+        RenderState state = RenderContext.currentState.get();
+        if (state != null) {
+            Texture normals = state.getNormals();
+            GpuTextureView norm = normals == null || normals == Texture.NO_TEXTURE ? null : normals.getTexView();
+            if (norm != null && !norm.isClosed()) {
+                currentNormalTexture = ((GpuTextureInterface) norm.texture()).iris$getGlId();
+            }
+            Texture specular = state.getSpecular();
+            GpuTextureView spec = specular == null || specular == Texture.NO_TEXTURE ? null : specular.getTexView();
+            if (spec != null && !spec.isClosed()) {
+                currentSpecularTexture = ((GpuTextureInterface) spec.texture()).iris$getGlId();
             }
         }
     }

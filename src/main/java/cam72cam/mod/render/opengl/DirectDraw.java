@@ -2,33 +2,36 @@ package cam72cam.mod.render.opengl;
 
 import cam72cam.mod.ModCore;
 import cam72cam.mod.math.Vec3d;
-import com.mojang.blaze3d.pipeline.BlendFunction;
+import cam72cam.mod.render.ShaderHelper;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.*;
-import net.minecraft.client.renderer.RenderStateShard;
-import net.minecraft.client.renderer.RenderType;
+import net.irisshaders.iris.api.v0.IrisApi;
+import net.irisshaders.iris.api.v0.IrisProgram;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class DirectDraw {
-    private static final RenderType UMC_DD_QUAD =
-            RenderType.create("UMC_DD", 32768, true, false,
-                              RenderPipeline.builder()
-                                            .withLocation(ResourceLocation.fromNamespaceAndPath(ModCore.MODID, "direct_draw"))
-                                            .withVertexShader("core/position_tex_color")
-                                            .withFragmentShader("core/position_tex_color")
-                                            .withSampler("Sampler0")
-                                            .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
-                                            .withBlend(BlendFunction.TRANSLUCENT).build(),
-                              RenderType.CompositeState.builder().setLightmapState(RenderStateShard.LIGHTMAP).createCompositeState(true));
     private final List<VertexBuilder> verts = new ArrayList<>();
+    private static final RenderPipeline COLOR = RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
+                                                              .withLocation(ResourceLocation.fromNamespaceAndPath(ModCore.MODID, "direct_color")).build();
+    private static final RenderPipeline TEXTURED = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
+                                                                 .withLocation(ResourceLocation.fromNamespaceAndPath(ModCore.MODID, "direct_textured")).build();
+
+    static {
+        if (ShaderHelper.isIrisInstalled()) {
+            // Iris picks BASIC_COLOR / TEXTURED_COLOR from our vertex formats and copies the assignment to RenderContext's depth, cull and blend variants.
+            IrisApi.getInstance().assignPipeline(COLOR, IrisProgram.BASIC);
+            IrisApi.getInstance().assignPipeline(TEXTURED, IrisProgram.TEXTURED);
+        }
+    }
 
     public void draw(RenderState state) {
         Runnable render = () -> {
-            BufferBuilder builder = Tesselator.getInstance()
-                                              .begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            RenderPipeline pipeline = state.texture == Texture.NO_TEXTURE ? COLOR : TEXTURED;
+            BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, pipeline.getVertexFormat());
             //Add missing state
             if (state.color != null) {
                 for (VertexBuilder vert : verts) {
@@ -44,8 +47,7 @@ public class DirectDraw {
 
             MeshData data = builder.build();
             if (data != null) {
-                //TODO other render types?
-                RenderContext.applyAndDraw(data, state);
+                RenderContext.drawMesh(data, state, pipeline);
             }
         };
         if (state.getStage() != RenderContext.Stage.ENTITY) {

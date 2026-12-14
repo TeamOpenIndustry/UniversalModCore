@@ -1,5 +1,6 @@
 package cam72cam.mod.render;
 
+import net.neoforged.fml.ModList;
 import org.lwjgl.opengl.ARBShaderObjects;
 
 /** For Internal use only */
@@ -20,5 +21,9 @@ public class ShaderHelper {
         } catch (Throwable e) {
             return false;
         }
+    }
+
+    public static boolean isIrisInstalled() {
+        return ModList.get().isLoaded("iris");
     }
 }
