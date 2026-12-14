@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
@@ -42,6 +43,7 @@ public class CommonEvents {
         cam72cam.mod.world.World.registerEvents();
         cam72cam.mod.entity.EntityRegistry.registerEvents();
         cam72cam.mod.gui.GuiRegistry.registerEvents();
+        cam72cam.mod.world.ChunkManager.registerEvents();
     }
 
     public static final class World {
@@ -50,6 +52,7 @@ public class CommonEvents {
         public static final Event<Consumer<ServerLevel>> SAVE = new Event<>();
         public static final Event<Consumer<Level>> TICK = new Event<>();
         public static final Event<Consumer<ChunkAccess>> LOAD_CHUNK = new Event<>();
+        public static final DeferredRegister<TicketType> TICKETS = DeferredRegister.create(Registries.TICKET_TYPE, ModCore.MODID);
     }
 
     public static final class Block {

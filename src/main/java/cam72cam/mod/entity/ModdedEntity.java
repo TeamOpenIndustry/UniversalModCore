@@ -10,6 +10,7 @@ import cam72cam.mod.net.Packet;
 import cam72cam.mod.serialization.*;
 import cam72cam.mod.util.SingleCache;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.DoubleTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -181,8 +182,7 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
      * @see IWorldData
      * @see #load
      */
-    private void save(TagCompound output) {
-        TagCompound data = new TagCompound();
+    private void save(TagCompound data) {
         this.roll = getEntityData().get(ROLL);
         this.prevRoll = getEntityData().get(PREV_ROLL);
 
@@ -573,11 +573,14 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
     }
 
     private void applySavedVelocity(TagCompound data) {
-        ListTag vel = data.internal.getList("Motion").orElseThrow();
-        double x = vel.getDouble(0).orElseThrow();
-        double y = vel.getDouble(1).orElseThrow();
-        double z = vel.getDouble(2).orElseThrow();
-        super.setDeltaMovement(x, y, z);
+        Optional<ListTag> vel = data.internal.getList("Motion");
+        if (vel.isPresent()) {
+            ListTag mot = vel.get();
+            double x = mot.getDouble(0).orElseThrow();
+            double y = mot.getDouble(1).orElseThrow();
+            double z = mot.getDouble(2).orElseThrow();
+            super.setDeltaMovement(x, y, z);
+        }
     }
 
     /*
