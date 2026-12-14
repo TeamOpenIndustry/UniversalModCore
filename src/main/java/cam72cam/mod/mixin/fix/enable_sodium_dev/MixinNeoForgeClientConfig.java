@@ -1,4 +1,4 @@
-package cam72cam.mod.mixin.fix.sodium_dev_Environment;
+package cam72cam.mod.mixin.fix.enable_sodium_dev;
 
 import net.neoforged.neoforge.client.config.NeoForgeClientConfig;
 import org.spongepowered.asm.mixin.Mixin;

@@ -13,7 +13,7 @@
     "always_shown_tab.MixinCreativeModeTab",
     "custom_bb_collision.MixinVoxelShapes",
     "entity_data_migration.MixinChunkStorage",
-    "sodium_dev_Environment.MixinNeoForgeClientConfig"
+    "enable_sodium_dev.MixinNeoForgeClientConfig"
   ],
   "client": [
     "block_replacement.MixinBlockStatePredictionHandler",
