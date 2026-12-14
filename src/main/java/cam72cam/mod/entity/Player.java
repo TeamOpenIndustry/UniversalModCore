@@ -10,6 +10,7 @@ import cam72cam.mod.text.PlayerMessage;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.server.permission.PermissionAPI;
@@ -76,6 +77,16 @@ public class Player extends Entity {
 
     /** What direction the player is trying to move and how fast */
     public Vec3d getMovementInput() {
+        if (internal instanceof ServerPlayer serverPlayer) {
+            Input input = serverPlayer.getLastClientInput();
+            double strafe = (input.left() ? 1 : 0) - (input.right() ? 1 : 0);
+            double forward = (input.forward() ? 1 : 0) - (input.backward() ? 1 : 0);
+            Vec3d movement = new Vec3d(strafe, 0, forward).scale(0.98);
+            if (movement.lengthSquared() > 1) {
+                movement = movement.normalize();
+            }
+            return movement.scale(internal.isSprinting() ? 0.4 : 0.2);
+        }
         return new Vec3d(internal.xxa, internal.yya, internal.zza).scale(internal.isSprinting() ? 0.4 : 0.2);
     }
 

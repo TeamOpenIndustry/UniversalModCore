@@ -10,7 +10,6 @@ import cam72cam.mod.net.Packet;
 import cam72cam.mod.serialization.*;
 import cam72cam.mod.util.SingleCache;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.DoubleTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -424,8 +423,8 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
             passenger.setVelocity(motion);
         }
 
-            float delta = getYRot() - yRotO;
-            passenger.internal.setYRot(passenger.internal.getYRot() + delta);
+        float delta = getYRot() - yRotO;
+        passenger.internal.setYRot(passenger.internal.getYRot() + delta);
 
         seat.shouldSit = iRidable.shouldRiderSit(passenger);
 
