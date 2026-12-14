@@ -138,10 +138,6 @@ public class Keyboard {
 
     /** Registers a keybind */
     public static void registerKey(String name, KeyCode keyCode, String category, Runnable handler) {
-        if (Minecraft.getInstance() == null) {
-            System.out.println("Shake hands with danger!");
-            return;
-        }
         KeyMapping key = new KeyMapping(name, KeyConflictContext.UNIVERSAL, InputConstants.Type.KEYSYM, keyCode.code, category);
 
         ClientEvents.KEY_MAPPING_REGISTER.subscribe(e -> e.register(key));
