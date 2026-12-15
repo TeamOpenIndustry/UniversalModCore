@@ -1,6 +1,9 @@
 package cam72cam.mod.render.opengl;
 
 import cam72cam.mod.event.ClientEvents;
+import cam72cam.mod.gui.helpers.GUIHelpers;
+import net.minecraft.client.gui.GuiGraphics;
+import util.Matrix4;
 import cam72cam.mod.mixin.accessor.AGlBuffer;
 import cam72cam.mod.model.obj.VertexBuffer;
 import cam72cam.mod.util.With;
@@ -110,6 +113,7 @@ public class VBO {
     public class Binding implements With {
         private final GlBuffer boundVBO;
         private RenderState state;
+        private GuiModelRenderer.Batch guiBatch;
 
         protected Binding(RenderState state, boolean wait) {
             boundVBO = load(wait);
@@ -119,11 +123,7 @@ public class VBO {
                 if (this.state.lightmap == null) {
                     this.state.lightmap(1, 1);
                 }
-                //Could we have a better way?
-                if (state.stage == RenderContext.Stage.GUI) {
-                    state.lightmap(0.9f, 0.9f)
-                         .color(1, 1, 1, 1);
-                }
+
             }
         }
 
@@ -233,6 +233,29 @@ public class VBO {
             if (!isLoaded() || count == 0) {
                 return;
             }
+            if (state.stage == RenderContext.Stage.GUI) {
+                GuiGraphics graphics = GUIHelpers.graphics;
+                if (graphics == null) {
+                    return;
+                }
+                if (guiBatch == null || !Objects.equals(guiBatch.scissorArea(), graphics.peekScissorStack())) {
+                    guiBatch = new GuiModelRenderer.Batch(graphics);
+                    graphics.submitPictureInPictureRenderState(guiBatch);
+                }
+                RenderState captured = state.clone();
+                if (captured.projection == null) {
+                    int scale = net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale();
+                    captured.model_view = new Matrix4().scale(scale, scale, 1).multiply(captured.model_view());
+                }
+                guiBatch.draws.add(() -> {
+                    if (!boundVBO.isClosed()) drawImmediately(captured, first, count);
+                });
+                return;
+            }
+            drawImmediately(state, first, count);
+        }
+
+        private void drawImmediately(RenderState state, int first, int count) {
             int previousVao = GL32.glGetInteger(GL32.GL_VERTEX_ARRAY_BINDING);
             RenderContext.drawVbo(state, boundVBO, DefaultVertexFormat.NEW_ENTITY, first, count);
             GL32.glBindVertexArray(previousVao);

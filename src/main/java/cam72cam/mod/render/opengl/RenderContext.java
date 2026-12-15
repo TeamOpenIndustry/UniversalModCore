@@ -139,7 +139,7 @@ public class RenderContext {
 
     static void drawVbo(RenderState state, GpuBuffer vertices, VertexFormat format, int firstVertex, int vertexCount) {
         RenderPipeline base = switch (state.stage) {
-            case GUI -> RenderPipelines.GUI_TEXTURED;
+            case GUI -> UMC_CORE;
             case ITEM_IN_WORLD, ITEM_SPRITE_TEX -> RenderPipelines.ENTITY_CUTOUT;
             default -> ShaderHelper.isShaderPackEnabled() ? RenderPipelines.ENTITY_CUTOUT : UMC_CORE;
         };

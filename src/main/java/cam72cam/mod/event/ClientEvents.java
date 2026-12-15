@@ -3,6 +3,7 @@ package cam72cam.mod.event;
 import cam72cam.mod.ModCore;
 import cam72cam.mod.entity.EntityRegistry;
 import cam72cam.mod.entity.Player;
+import cam72cam.mod.render.opengl.GuiModelRenderer;
 import cam72cam.mod.event.platform.RegisterTextureSpriteEvent;
 import cam72cam.mod.gui.GuiRegistry;
 import cam72cam.mod.gui.helpers.GUIHelpers;
@@ -279,6 +280,11 @@ public class ClientEvents {
         @SubscribeEvent
         public static void registerClientReloadListeners(AddClientReloadListenersEvent event) {
             REGISTER_RELOAD_LISTENER.execute(x -> x.accept(event));
+        }
+
+        @SubscribeEvent
+        public static void registerGuiModelRenderer(RegisterPictureInPictureRenderersEvent event) {
+            GuiModelRenderer.register(event);
         }
 
         @SubscribeEvent
