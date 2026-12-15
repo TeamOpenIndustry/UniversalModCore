@@ -247,7 +247,7 @@ public class VBO {
                     int scale = net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale();
                     captured.model_view = new Matrix4().scale(scale, scale, 1).multiply(captured.model_view());
                 }
-                guiBatch.draws.add(() -> {
+                guiBatch.draws().add(() -> {
                     if (!boundVBO.isClosed()) drawImmediately(captured, first, count);
                 });
                 return;
