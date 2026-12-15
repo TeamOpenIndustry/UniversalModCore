@@ -199,7 +199,7 @@ public class ClientContainerBuilder extends AbstractContainerScreen<ServerContai
 
     @Override
     public void drawCenteredString(String text, int x, int y) {
-        graphics.drawCenteredString(this.font, text, x + centerX + this.imageWidth / 2, y + centerY, 14737632);
+        graphics.drawCenteredString(this.font, text, x + centerX + this.imageWidth / 2, y + centerY, 0xFFE0E0E0);
     }
 
     @Override
@@ -240,10 +240,10 @@ public class ClientContainerBuilder extends AbstractContainerScreen<ServerContai
     @Override
     protected void renderLabels(GuiGraphics p_281635_, int p_282681_, int p_283686_) {
         this.graphics = p_281635_;
-        p_281635_.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, 4210752, false);
+        p_281635_.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, 0xFF404040, false);
      }
     private void drawPlayerInventoryLabel(int x, int y){
-        graphics.drawString(this.font, this.playerInventoryTitle, centerX + x, centerY + y, 4210752, false);
+        graphics.drawString(this.font, this.playerInventoryTitle, centerX + x, centerY + y, 0xFF404040, false);
     }
 
     @Override

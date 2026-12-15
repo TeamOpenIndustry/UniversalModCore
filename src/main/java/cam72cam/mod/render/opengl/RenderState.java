@@ -52,13 +52,11 @@ public class RenderState {
     }
 
     public RenderState(PoseStack stack) {
-        model_view = new Matrix4(new Matrix4f(RenderSystem.getModelViewMatrix())
-                                         .mul(stack.last().pose()));
+        model_view = new Matrix4(new Matrix4f(RenderSystem.getModelViewMatrix()).mul(stack.last().pose()));
     }
 
     public RenderState(Matrix3x2fStack stack) {
-        model_view = new Matrix4(new Matrix4f(RenderSystem.getModelViewMatrix())
-                                         .mul(stack));
+        model_view = new Matrix4(new Matrix4f(RenderSystem.getModelViewMatrix()).mul(stack));
     }
 
     private RenderState(RenderState ctx) {

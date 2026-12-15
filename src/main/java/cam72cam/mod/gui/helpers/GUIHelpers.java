@@ -5,12 +5,8 @@ import cam72cam.mod.ModCore;
 import cam72cam.mod.fluid.Fluid;
 import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.mixin.accessor.ATextureAtlasSprite;
-import cam72cam.mod.render.opengl.RenderContext;
-import cam72cam.mod.render.opengl.RenderState;
 import cam72cam.mod.resource.Identifier;
 import cam72cam.mod.text.PlayerMessage;
-import cam72cam.mod.util.With;
-import com.mojang.blaze3d.vertex.*;
 import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -25,12 +21,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import org.joml.Matrix3x2f;
-import org.joml.Matrix4f;
 import util.Matrix4;
 
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
@@ -44,6 +40,7 @@ public class GUIHelpers {
      * Internal function, don't use
      */
     private static final Deque<Map<String, BiConsumer<Integer, Integer>>> delayedRenderFunctions = new ArrayDeque<>();
+    private static final AtomicInteger counter = new AtomicInteger(0);
 
     //Initial value
     public static GuiGraphics graphics
@@ -110,19 +107,17 @@ public class GUIHelpers {
         drawString(text, x, y, color, new Matrix4());
     }
     public static void drawString(String text, int x, int y, int color, Matrix4 matrix) {
-        RenderState state = new RenderState().color(1, 1, 1, 1).alpha_test(true).stage(RenderContext.Stage.GUI);
-        //Reset Z to prevent culling
-        matrix.m23 = 0;
-        state.model_view().multiply(matrix);
-        state.depth_test(false);
-        try (With with = RenderContext.apply(state)) {
-            Font font = Minecraft.getInstance().font;
-            font.drawInBatch(
-                    Component.literal(text), x, y, color, false, new Matrix4f(),
-                    RenderContext.IMMEDIATE, Font.DisplayMode.SEE_THROUGH, 0, 15728880
-            );
-            RenderContext.IMMEDIATE.endBatch();
+        if ((color & 0xFF000000) == 0) {
+            // Since 1.21.8 only non-transparent texts are accepted
+            color |= 0xFF000000;
         }
+        Font font = Minecraft.getInstance().font;
+        Matrix3x2f pose = new Matrix3x2f((float) matrix.m00, (float) matrix.m10, (float) matrix.m01,
+                                         (float) matrix.m11, (float) matrix.m03, (float) matrix.m13);
+        graphics.pose().pushMatrix();
+        graphics.pose().mul(pose);
+        graphics.drawString(font, Component.literal(text), x, y, color, false);
+        graphics.pose().popMatrix();
     }
 
     /** Draw a shadowed string offset from the center of coords */
@@ -130,19 +125,17 @@ public class GUIHelpers {
         drawCenteredString(text, x, y, color, new Matrix4());
     }
     public static void drawCenteredString(String text, int x, int y, int color, Matrix4 matrix) {
-        RenderState state = new RenderState().color(1, 1, 1, 1).alpha_test(true).stage(RenderContext.Stage.GUI);
-        //Reset Z to prevent culling
-        matrix.m23 = 0;
-        state.model_view().multiply(matrix);
-        state.depth_test(false);
-        try (With with = RenderContext.apply(state)) {
-            Font font = Minecraft.getInstance().font;
-            font.drawInBatch(
-                    Component.literal(text), x - font.width(text) / 2f, y, color, false, new Matrix4f(),
-                    RenderContext.IMMEDIATE, Font.DisplayMode.SEE_THROUGH, 0, 15728880
-            );
-            RenderContext.IMMEDIATE.endBatch();
+        if ((color & 0xFF000000) == 0) {
+            // Since 1.21.8 only non-transparent texts are accepted
+            color |= 0xFF000000;
         }
+        Font font = Minecraft.getInstance().font;
+        Matrix3x2f pose = new Matrix3x2f((float) matrix.m00, (float) matrix.m10, (float) matrix.m01,
+                                         (float) matrix.m11, (float) matrix.m03, (float) matrix.m13);
+        graphics.pose().pushMatrix();
+        graphics.pose().mul(pose);
+        graphics.drawString(font, Component.literal(text), x - font.width(text) / 2, y, color, false);
+        graphics.pose().popMatrix();
     }
 
     /** Gat a string's internal width for further use */
@@ -166,19 +159,19 @@ public class GUIHelpers {
     }
 
     public static void drawItem(ItemStack stack, int x, int y, Matrix4 matrix) {
-        //TODO doesn't work properly with Z translations...should we restrict it?
-        Matrix3x2f matrix3x2f = new Matrix3x2f();
-        Matrix4f matrix4f = new Matrix4f();
-        matrix3x2f.m00 = matrix4f.m00();
-        matrix3x2f.m01 = matrix4f.m01();
-        matrix3x2f.m10 = matrix4f.m10();
-        matrix3x2f.m11 = matrix4f.m11();
-        matrix3x2f.m20 = matrix4f.m30();
-        matrix3x2f.m21 = matrix4f.m31();
-
-        graphics.pose().pushMatrix().mul(matrix3x2f);
-        graphics.renderItem(stack.internal(), x, y);
-        graphics.pose().popMatrix();
+        if (delayedRenderFunctions.peek() != null && Minecraft.getInstance().screen != null) {
+            //Use map to ensure only 1 tooltip is drawn
+            delayedRenderFunctions.peek().put("item" + counter.getAndIncrement(), (mouseX, mouseY) ->{
+                Matrix3x2f pose = new Matrix3x2f((float) matrix.m00, (float) matrix.m10, (float) matrix.m01,
+                                                 (float) matrix.m11, (float) matrix.m03, (float) matrix.m13);
+                graphics.pose().pushMatrix();
+                graphics.pose().mul(pose);
+                graphics.renderItem(stack.internal(), x, y);
+                graphics.pose().popMatrix();
+            });
+        } else {
+            ModCore.error("Trying to call drawItem outside any IScreen.draw(), which isn't allowed!");
+        }
     }
 
     /** Try to open an external link in player's browser */
