@@ -232,10 +232,10 @@ public class ItemRender {
 
         try (With with = RenderContext.apply(state)) {
             model.renderCustom(new RenderState().stage(RenderContext.Stage.ITEM_SPRITE_TEX));
-        } finally {
-            RenderSystem.outputColorTextureOverride = oldColorOverride;
-            RenderSystem.outputDepthTextureOverride = oldDepthOverride;
         }
+
+        RenderSystem.outputColorTextureOverride = oldColorOverride;
+        RenderSystem.outputDepthTextureOverride = oldDepthOverride;
 
         GpuTexture result = fb.getColorTexture();
         // GuiRenderer can cache this item in its own atlas before the readback callback runs.

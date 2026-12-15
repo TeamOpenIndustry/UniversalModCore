@@ -3,9 +3,13 @@ package cam72cam.mod.render;
 import cam72cam.mod.render.opengl.DirectDraw;
 import cam72cam.mod.render.opengl.RenderState;
 import cam72cam.mod.resource.Identifier;
+import com.mojang.blaze3d.opengl.GlDevice;
+import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.GlTexture;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.*;
+import org.lwjgl.opengl.GL30;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -80,8 +84,19 @@ public class SpriteSheet {
             sprites.put(id, unallocated.removeFirst());
         }
         SpriteInfo sprite = sprites.get(id);
-        RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(source, sprite.view.texture(),
-                0, sprite.uPx, sprite.vPx, 0, 0, spriteSize, spriteSize);
+        GlDevice device = (GlDevice) RenderSystem.getDevice();
+        int prevRead = GlStateManager.getFrameBuffer(GL30.GL_READ_FRAMEBUFFER);
+        int prevDraw = GlStateManager.getFrameBuffer(GL30.GL_DRAW_FRAMEBUFFER);
+        int prevTex = GL30.glGetInteger(GL30.GL_TEXTURE_BINDING_2D);
+        int readFbo = ((GlTexture) source).getFbo(device.directStateAccess(), null);
+
+        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo);
+        GlStateManager._bindTexture(((GlTexture) sprite.view.texture()).glId());
+        GL30.glCopyTexSubImage2D(GL30.GL_TEXTURE_2D, 0, sprite.uPx, sprite.vPx, 0, 0, spriteSize, spriteSize);
+
+        GlStateManager._bindTexture(prevTex);
+        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, prevRead);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, prevDraw);
     }
 
     /**
