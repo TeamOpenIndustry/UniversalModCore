@@ -78,11 +78,11 @@ public class GUIHelpers {
             int curHeight = Math.min(iH, height - offY);
             for (int offX = 0; offX < width; offX += iW) {
                 int curWidth = Math.min(iW, width - offX);
-                ATextureAtlasSprite spriteAccessor = ATextureAtlasSprite.from(sprite);
+                ATextureAtlasSprite accessor = ATextureAtlasSprite.from(sprite);
 
                 graphics.blit(RenderPipelines.GUI_TEXTURED, TextureAtlas.LOCATION_BLOCKS,
-                              x + offX, y + offY, sprite.getX(), sprite.getY(), curWidth, curHeight, iW, iH,
-                              spriteAccessor.getAtlasWidth(), spriteAccessor.getAtlasHeight());
+                              x + offX, y + offY, sprite.getX(), sprite.getY(), curWidth, curHeight, curWidth, curHeight,
+                              accessor.getAtlasWidth(), accessor.getAtlasHeight(), col);
             }
         }
     }

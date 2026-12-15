@@ -11,7 +11,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
@@ -53,6 +52,7 @@ public class ClientContainerBuilder extends AbstractContainerScreen<ServerContai
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTicks, int mouseX, int mouseY) {
+        this.graphics = graphics;
         try (With ctx = RenderContext.apply(
                 new RenderState(graphics.pose()).color(1, 1, 1, 1).stage(RenderContext.Stage.GUI)
         )) {
@@ -211,7 +211,7 @@ public class ClientContainerBuilder extends AbstractContainerScreen<ServerContai
         graphics.renderItem(stack.internal(), x, y);
         graphics.pose().pushMatrix();
         graphics.pose().translate(0, 0);
-        graphics.fill(RenderPipelines.GUI_TEXTURED, x, y, x + 16, y + 16, 0x80FFFFFF);
+        graphics.fill(RenderPipelines.GUI, x, y, x + 16, y + 16, 0x80FFFFFF);
         graphics.pose().popMatrix();
     }
 
@@ -239,6 +239,7 @@ public class ClientContainerBuilder extends AbstractContainerScreen<ServerContai
     //Handle here to avoid wrong label offset
     @Override
     protected void renderLabels(GuiGraphics p_281635_, int p_282681_, int p_283686_) {
+        this.graphics = p_281635_;
         p_281635_.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, 4210752, false);
      }
     private void drawPlayerInventoryLabel(int x, int y){
