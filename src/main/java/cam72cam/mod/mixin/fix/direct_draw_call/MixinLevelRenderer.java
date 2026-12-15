@@ -8,37 +8,34 @@ import com.mojang.blaze3d.framegraph.FramePass;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LevelTargetBundle;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL32;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-//TODO why don't work with shader?
 @Mixin(LevelRenderer.class)
 public class MixinLevelRenderer {
-    //For DirectDraw call
-    //Render our ones delayed for better occlusion
-    @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;addLateDebugPass(Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;Lnet/minecraft/world/phys/Vec3;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
+    @Shadow @Final
+    private LevelTargetBundle targets;
+
+    // Flush after clouds and before weather particles
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;addWeatherPass(Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;Lnet/minecraft/world/phys/Vec3;FLcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Matrix4f;Lnet/minecraft/client/Camera;)V"))
     public void renderDeferred(GraphicsResourceAllocator p_361796_, DeltaTracker p_348530_, boolean p_109603_,
                                Camera p_109604_, Matrix4f p_254120_, Matrix4f p_323920_, GpuBufferSlice p_425977_,
                                Vector4f p_425544_, boolean p_426302_, CallbackInfo ci,
                                @Local FrameGraphBuilder builder) {
         FramePass pass = builder.addPass("UMC deferred");
-        pass.executes(() -> {
-            Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
-            GL11.glEnable(GL32.GL_DEPTH_TEST);
-            GL11.glDepthMask(true);
-            GL11.glDisable(GL32.GL_BLEND);
-
-            RenderContext.flushDeferred();
-
-            Minecraft.getInstance().gameRenderer.lightTexture().turnOffLightLayer();
-        });
+        targets.main = pass.readsAndWrites(targets.main);
+        // For Fabulous
+        if (targets.particles != null) pass.reads(targets.particles);
+        if (targets.clouds != null) pass.reads(targets.clouds);
+        if (targets.weather != null) pass.reads(targets.weather);
+        pass.executes(RenderContext::flushDeferred);
     }
 }

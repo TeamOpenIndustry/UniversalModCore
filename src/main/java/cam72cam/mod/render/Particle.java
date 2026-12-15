@@ -6,14 +6,17 @@ import cam72cam.mod.render.opengl.BlendMode;
 import cam72cam.mod.render.opengl.RenderContext;
 import cam72cam.mod.render.opengl.RenderState;
 import cam72cam.mod.world.World;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleRenderType;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.particles.*;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import util.Matrix4;
 
@@ -78,7 +81,10 @@ public abstract class Particle {
                 }
 
                 @Override
-                public void render(VertexConsumer buffer, Camera renderInfo, float partialTicks) {
+                public void render(VertexConsumer p_107261_, Camera p_107262_, float p_107263_) {}
+
+                @Override
+                public void renderCustom(PoseStack p_383168_, MultiBufferSource p_382863_, Camera renderInfo, float partialTicks) {
                     RenderState base = new RenderState();
                     base.blend(new BlendMode(BlendMode.GL_SRC_ALPHA, BlendMode.GL_ONE_MINUS_SRC_ALPHA));
                     base.alpha_test(true);
@@ -108,10 +114,13 @@ public abstract class Particle {
                         ip.canRender = false;
                     }
 
-
                     Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
                 }
 
+                @Override
+                public AABB getRenderBoundingBox(float partialTicks) {
+                    return AABB.INFINITE;
+                }
             };
 
             Minecraft.getInstance().particleEngine.add(p);
