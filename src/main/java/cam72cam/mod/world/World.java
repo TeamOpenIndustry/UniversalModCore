@@ -26,6 +26,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particles.BasicParticleType;
 import net.minecraft.particles.ParticleTypes;
 import net.minecraft.util.Direction;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.shapes.VoxelShape;
 import net.minecraft.world.LightType;
@@ -57,6 +58,7 @@ public class World {
     /* Static access to loaded worlds */
     private static final Map<String, World> clientWorlds = new HashMap<>();
     private static final Map<String, World> serverWorlds = new HashMap<>();
+    private static final Map<ResourceLocation, String> keyCache = new HashMap<>();
     private static final Queue<Consumer<World>> onTicks = new ConcurrentLinkedDeque<>();
 
     /** Internal, do not use */
@@ -86,7 +88,7 @@ public class World {
     }
     /** Helper function to get a world in it's respective map */
     private static World getWorld(net.minecraft.world.World world){
-        return getWorldMap(world).get(world.dimension().location().toString());
+        return getWorldMap(world).get(id(world));
     }
 
     /** Load world hander, sets up maps and internal handlers */
@@ -114,7 +116,7 @@ public class World {
 
         CommonEvents.World.LOAD.subscribe(World::loadWorld);
 
-        CommonEvents.World.UNLOAD.subscribe(world -> getWorldMap(world).remove(world.dimension().location().toString()));
+        CommonEvents.World.UNLOAD.subscribe(world -> getWorldMap(world).remove(id(world)));
 
         CommonEvents.World.TICK.subscribe(world -> onTicks.forEach(fn -> fn.accept(get(world))));
 
@@ -192,7 +194,11 @@ public class World {
 
     /** World's internal ID, Not recommended for general use. */
     public String getId() {
-        return internal.dimension().location().toString();
+        return id(internal);
+    }
+
+    private static String id(net.minecraft.world.World world) {
+        return keyCache.computeIfAbsent(world.dimension().location(), ResourceLocation::toString);
     }
 
     /* Event Methods */
