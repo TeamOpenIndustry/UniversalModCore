@@ -1,5 +1,6 @@
 package cam72cam.mod.item;
 
+import cam72cam.mod.resource.TransferContext;
 import net.minecraftforge.items.IItemHandlerModifiable;
 
 public interface IInventory {
@@ -22,13 +23,13 @@ public interface IInventory {
             }
 
             @Override
-            public ItemStack insert(int slot, ItemStack itemStack, boolean simulate) {
-                return new ItemStack(inv.insertItem(slot, itemStack.internal, simulate));
+            public ItemStack insert(int slot, ItemStack itemStack, TransferContext context) {
+                return new ItemStack(inv.insertItem(slot, itemStack.internal, context.simulate));
             }
 
             @Override
-            public ItemStack extract(int slot, int amount, boolean simulate) {
-                return new ItemStack(inv.extractItem(slot, amount, simulate));
+            public ItemStack extract(int slot, int amount, TransferContext context) {
+                return new ItemStack(inv.extractItem(slot, amount, context.simulate));
             }
 
             @Override
@@ -58,7 +59,7 @@ public interface IInventory {
             }
 
             @Override
-            public ItemStack insert(int slot, ItemStack itemStack, boolean simulate) {
+            public ItemStack insert(int slot, ItemStack itemStack, TransferContext context) {
                 if (itemStack.isEmpty()) {
                     return itemStack;
                 }
@@ -69,7 +70,7 @@ public interface IInventory {
                     if (!inventory.isItemValidForSlot(slot, itemStack.internal)) {
                         return itemStack;
                     }
-                    if (!simulate) {
+                    if (!context.simulate) {
                         set(slot, itemStack);
                     }
                     return ItemStack.EMPTY;
@@ -88,7 +89,7 @@ public interface IInventory {
                 }
 
                 int toMove = Math.min(space, itemStack.getCount());
-                if (!simulate) {
+                if (!context.simulate) {
                     ItemStack copy = itemStack.copy();
                     copy.setCount(toMove);
                     set(slot, copy);
@@ -100,10 +101,10 @@ public interface IInventory {
             }
 
             @Override
-            public ItemStack extract(int slot, int amount, boolean simulate) {
+            public ItemStack extract(int slot, int amount, TransferContext context) {
                 net.minecraft.item.ItemStack backup = inventory.getStackInSlot(slot).copy();
                 net.minecraft.item.ItemStack output = inventory.decrStackSize(slot, amount);
-                if (simulate) {
+                if (context.simulate) {
                     inventory.setInventorySlotContents(slot, backup);
                 }
                 return new ItemStack(output);
@@ -126,10 +127,10 @@ public interface IInventory {
     void set(int slot, ItemStack itemStack);
 
     /** Insert as much of itemStack as possible into slot, return remainder */
-    ItemStack insert(int slot, ItemStack itemStack, boolean simulate);
+    ItemStack insert(int slot, ItemStack itemStack, TransferContext context);
 
     /** Extract as much of slot as possible, up to amount */
-    ItemStack extract(int slot, int amount, boolean simulate);
+    ItemStack extract(int slot, int amount, TransferContext context);
 
     /** Max size of stack in slot */
     int getLimit(int slot);
@@ -145,7 +146,7 @@ public interface IInventory {
             }
 
             for (int toSlot = 0; toSlot < to.getSlotCount(); toSlot++) {
-                stack = to.insert(toSlot, stack, false);
+                stack = to.insert(toSlot, stack, TransferContext.EXECUTE);
                 if (stack.isEmpty()) {
                     break;
                 }

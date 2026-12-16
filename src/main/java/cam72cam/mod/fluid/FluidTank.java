@@ -1,5 +1,6 @@
 package cam72cam.mod.fluid;
 
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.*;
 
 import java.util.HashSet;
@@ -76,19 +77,19 @@ public class FluidTank implements ITank {
     }
 
     @Override
-    public int fill(FluidStack fluidStack, boolean simulate) {
+    public int fill(FluidStack fluidStack, TransferContext context) {
         if (!allows(fluidStack.getFluid())) {
             return 0;
         }
-        return internal.fill(fluidStack.internal, !simulate);
+        return internal.fill(fluidStack.internal, !context.simulate);
     }
 
     @Override
-    public FluidStack drain(FluidStack fluidStack, boolean simulate) {
+    public FluidStack drain(FluidStack fluidStack, TransferContext context) {
         if (!allows(fluidStack.getFluid())) {
             return new FluidStack(null, 0);
         }
-        return new FluidStack(internal.drain(fluidStack.internal, !simulate));
+        return new FluidStack(internal.drain(fluidStack.internal, !context.simulate));
     }
 
     public TagCompound write(TagCompound tag) {
