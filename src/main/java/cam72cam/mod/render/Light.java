@@ -12,7 +12,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -79,7 +78,7 @@ public class Light {
                 EntityType.Builder<LightEntity> builder = EntityType.Builder.of(LightEntity::new, MobCategory.MISC);
                 builder.fireImmune();
                 builder.sized(0, 0);
-                ResourceLocation light = ResourceLocation.tryParse("universalmodcore:light" + i);
+                net.minecraft.resources.Identifier light = net.minecraft.resources.Identifier.tryParse("universalmodcore:light" + i);
                 EntityType<LightEntity> et = builder.build(ResourceKey.create(Registries.ENTITY_TYPE, light));
                 helper.register(light, et);
                 types[i] = et;

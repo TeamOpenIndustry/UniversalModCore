@@ -1,15 +1,19 @@
 package cam72cam.mod.input;
 
+import cam72cam.mod.ModCore;
 import cam72cam.mod.event.ClientEvents;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import org.jetbrains.annotations.ApiStatus;
 import org.lwjgl.glfw.GLFW;
 
 import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class Keyboard {
     private static final Int2ObjectArrayMap<KeyCode> keycodes = new Int2ObjectArrayMap<>();
@@ -136,11 +140,31 @@ public class Keyboard {
         }
     }
 
+    @ApiStatus.Internal
+    public static final Map<net.minecraft.resources.Identifier, String> translations = new HashMap<>();
+    private static final AtomicInteger cnt = new AtomicInteger();
+    private static final Map<String, KeyMapping.Category> categories = new HashMap<>();
+
+    static {
+        ClientEvents.KEY_MAPPING_REGISTER.subscribe(e -> {
+            for (Map.Entry<String, KeyMapping.Category> category : categories.entrySet()) {
+                e.registerCategory(category.getValue());
+            }
+        });
+    }
+
     /** Registers a keybind */
-    public static void registerKey(String name, KeyCode keyCode, String category, Runnable handler) {
+    public static void registerKey(String name, KeyCode keyCode, String trans, Runnable handler) {
+        net.minecraft.resources.Identifier ident =
+                net.minecraft.resources.Identifier.fromNamespaceAndPath(ModCore.MODID, "umc_category" + cnt.getAndIncrement());
+        KeyMapping.Category category = categories.computeIfAbsent(trans, _ -> new KeyMapping.Category(ident));
+        translations.putIfAbsent(ident, trans);
         KeyMapping key = new KeyMapping(name, KeyConflictContext.UNIVERSAL, InputConstants.Type.KEYSYM, keyCode.code, category);
 
-        ClientEvents.KEY_MAPPING_REGISTER.subscribe(e -> e.register(key));
+        ClientEvents.KEY_MAPPING_REGISTER.subscribe(e -> {
+            e.register(key);
+        });
+
         ClientEvents.TICK.subscribe(() -> {
             if (key.isDown()) {
                 handler.run();
@@ -149,18 +173,18 @@ public class Keyboard {
     }
 
     public static boolean isKeyDown(KeyCode keyCode) {
-        return GLFW.glfwGetKey(Minecraft.getInstance().getWindow().getWindow(), keyCode.code) == 1;
+        return GLFW.glfwGetKey(Minecraft.getInstance().getWindow().handle(), keyCode.code) == 1;
     }
 
     public static boolean isCtrlKeyDown() {
-        return Screen.hasControlDown();
+        return Minecraft.getInstance().hasControlDown();
     }
 
     public static boolean isShiftKeyDown() {
-        return Screen.hasShiftDown();
+        return Minecraft.getInstance().hasShiftDown();
     }
 
     public static boolean isAltKeyDown() {
-        return Screen.hasAltDown();
+        return Minecraft.getInstance().hasAltDown();
     }
 }

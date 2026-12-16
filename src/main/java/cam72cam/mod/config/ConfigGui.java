@@ -3,7 +3,7 @@ package cam72cam.mod.config;
 import cam72cam.mod.ModCore;
 import cam72cam.mod.gui.screen.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 
 import java.util.ArrayList;
@@ -270,7 +270,7 @@ public class ConfigGui implements IScreen {
 
     @Override
     public void draw(IScreenBuilder builder) {
-        ((Screen)builder).renderBackground(new GuiGraphics(Minecraft.getInstance(), Minecraft.getInstance().gameRenderer.guiRenderState), 0, 0, 0);
+        ((Screen)builder).extractBackground(new GuiGraphicsExtractor(Minecraft.getInstance(), Minecraft.getInstance().gameRenderer.getGameRenderState().guiRenderState, 0, 0), 0, 0, 0);
 
         String name = "";
         ConfigGui iter = this;

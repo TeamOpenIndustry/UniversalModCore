@@ -3,10 +3,9 @@ package cam72cam.mod.resource;
 import cam72cam.mod.ModCore;
 import cam72cam.mod.event.platform.LoadDatapackEvent;
 import com.mojang.logging.LogUtils;
-import net.minecraft.FileUtil;
-import net.minecraft.client.Minecraft;
+import net.minecraft.server.packs.resources.ResourceMetadata;
+import net.minecraft.util.FileUtil;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.*;
 import net.minecraft.server.packs.metadata.MetadataSectionType;
 import net.minecraft.server.packs.repository.Pack;
@@ -228,7 +227,7 @@ public class BuiltinPack {
         }
 
         @Override
-        public IoSupplier<InputStream> getResource(PackType type, ResourceLocation loc) {
+        public IoSupplier<InputStream> getResource(PackType type, net.minecraft.resources.Identifier loc) {
             String path = locationToName(type, loc);
             if (hasResource(path)) {
                 return () -> getResource(path);
@@ -325,8 +324,8 @@ public class BuiltinPack {
 
         @Nullable
         @Override
-        public <T> T getMetadataSection(MetadataSectionType<T> p_389404_) throws IOException {
-            return getMetadataFromStream(p_389404_, new ByteArrayInputStream("{}".getBytes()));
+        public <T> T getMetadataSection(MetadataSectionType<T> section) throws IOException {
+            return ResourceMetadata.fromJsonStream(new ByteArrayInputStream("{}".getBytes())).getSection(section).orElse(null);
         }
 
         @Override
@@ -372,7 +371,7 @@ public class BuiltinPack {
      * Internal, Server side data loading
      */
     public static class InternalDataPack extends AbstractPackResources {
-        static Map<ResourceLocation, byte[]> data = new HashMap<>();
+        static Map<net.minecraft.resources.Identifier, byte[]> data = new HashMap<>();
 
         public InternalDataPack() {
             super(new PackLocationInfo("UMC Generated Resources",
@@ -391,7 +390,7 @@ public class BuiltinPack {
         }
 
         @Override
-        public IoSupplier<InputStream> getResource(PackType type, ResourceLocation loc) {
+        public IoSupplier<InputStream> getResource(PackType type, net.minecraft.resources.Identifier loc) {
             String path = locationToName(type, loc);
             if (hasResource(path)) {
                 return () -> getResource(path);
@@ -423,7 +422,7 @@ public class BuiltinPack {
 
         @Override
         public void listResources(PackType type, String namespace, String pathIn, PackResources.ResourceOutput output) {
-            List<ResourceLocation> result = new ArrayList<>();
+            List<net.minecraft.resources.Identifier> result = new ArrayList<>();
             final String folder = pathIn + "/"; // Ensure folders
             data.keySet().forEach((k) -> {
                 String path = k.getPath();
@@ -459,12 +458,12 @@ public class BuiltinPack {
         }
 
         @Override
-        public IoSupplier<InputStream> getResource(PackType p_249352_, ResourceLocation p_251715_) {
+        public IoSupplier<InputStream> getResource(PackType p_249352_, net.minecraft.resources.Identifier p_251715_) {
             Path path = this.root.resolve(p_249352_.getDirectory()).resolve(p_251715_.getNamespace());
             return getResource(p_251715_, path);
         }
 
-        public static IoSupplier<InputStream> getResource(ResourceLocation p_250145_, Path p_251046_) {
+        public static IoSupplier<InputStream> getResource(net.minecraft.resources.Identifier p_250145_, Path p_251046_) {
             try {
                 List<String> list = FileUtil.decomposePath(p_250145_.getPath()).getPartialOrThrow();
                 String s = String.join("\\", list);
@@ -492,7 +491,7 @@ public class BuiltinPack {
         }
 
         @Override
-        public IoSupplier<InputStream> getResource(PackType p_249605_, ResourceLocation p_252147_) {
+        public IoSupplier<InputStream> getResource(PackType p_249605_, net.minecraft.resources.Identifier p_252147_) {
             IoSupplier<InputStream> found = super.getResource(p_249605_, p_252147_);
             return found != null ? new Identifier.IoInputStreamMod(found, path.lastModified()) : null;
         }
@@ -504,7 +503,7 @@ public class BuiltinPack {
         return new Identifier(actualPrefix + suffix);
     }
 
-    private static String locationToName(PackType type, ResourceLocation path) {
+    private static String locationToName(PackType type, net.minecraft.resources.Identifier path) {
         String pattern = type == PackType.CLIENT_RESOURCES ? "assets/%s/%s" : "data/%s/%s";
         return String.format(pattern, path.getNamespace(), path.getPath());
     }

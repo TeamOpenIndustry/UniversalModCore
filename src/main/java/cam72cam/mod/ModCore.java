@@ -15,7 +15,6 @@ import cam72cam.mod.text.Command;
 import cam72cam.mod.util.MinecraftFiles;
 import cam72cam.mod.util.ModCoreCommand;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Unit;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -24,7 +23,6 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;
 import net.neoforged.fml.event.lifecycle.InterModEnqueueEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.fml.util.thread.EffectiveSide;
 import net.neoforged.neoforge.common.CreativeModeTabRegistry;
@@ -183,7 +181,7 @@ public class ModCore {
         return mods;
     }
 
-    private static Proxy proxy = FMLEnvironment.dist.isClient() ? new ClientProxy() : new ServerProxy();
+    private static Proxy proxy = FMLEnvironment.getDist().isClient() ? new ClientProxy() : new ServerProxy();
     /** Hooked into forge's proxy system and fires off corresponding events */
     public static class Proxy {
         public Proxy() {
@@ -329,8 +327,8 @@ public class ModCore {
             switch (event) {
                 case CONSTRUCT:
                     ClientEvents.REGISTER_RELOAD_LISTENER.subscribe(e -> {
-                        e.addListener(ResourceLocation.fromNamespaceAndPath(ModCore.MODID, "client_listener"),
-                                      (barrier, resourceManager, backgroundExecutor, gameExecutor) ->
+                        e.addListener(net.minecraft.resources.Identifier.fromNamespaceAndPath(ModCore.MODID, "client_listener"),
+                                      (state, resourceManager, barrier, gameExecutor) ->
                                                 barrier.wait(Unit.INSTANCE).thenRun(ClientEvents::fireReload).thenRun(BuiltinPack::reload));
                     });
                     break;
@@ -442,6 +440,6 @@ public class ModCore {
     }
 
     public static boolean isDevelopmentEnvironment() {
-        return !FMLLoader.isProduction();
+        return !FMLEnvironment.isProduction();
     }
 }

@@ -6,7 +6,6 @@ import cam72cam.mod.util.RegistryUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.ProblemReporter;
@@ -16,8 +15,10 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.ItemAbilities;
-import net.neoforged.neoforge.fluids.FluidUtil;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Optional;
@@ -26,6 +27,7 @@ import java.util.function.Supplier;
 /** Wrapper around Minecraft ItemStack (Item, count, NBT) */
 public class ItemStack {
     public static final ItemStack EMPTY = new ItemStack(net.minecraft.world.item.ItemStack.EMPTY);
+    public static final ItemResource EMPTY_RESOURCE = ItemResource.of(net.minecraft.world.item.ItemStack.EMPTY);
 
     private final Supplier<net.minecraft.world.item.ItemStack> supplier;
     private net.minecraft.world.item.ItemStack internalLazy;
@@ -58,7 +60,7 @@ public class ItemStack {
 
     @Deprecated
     public ItemStack(String item, int i, int meta) {
-        this(new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(item)).orElseThrow().value(), i));
+        this(new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(net.minecraft.resources.Identifier.tryParse(item)).orElseThrow().value(), i));
     }
 
     public net.minecraft.world.item.ItemStack internal() {
@@ -74,7 +76,7 @@ public class ItemStack {
             internal().set(DataComponents.CUSTOM_DATA, CustomData.of(new CompoundTag()));
         }
         CustomData customData = internal().get(DataComponents.CUSTOM_DATA);
-        return new TagCompound(customData == null ? new CompoundTag() : customData.getUnsafe());
+        return new TagCompound(customData == null ? new CompoundTag() : customData.tag);
     }
 
     /** Tag attached to this stack */
@@ -154,7 +156,7 @@ public class ItemStack {
 
     /** Is a bucket or similar item */
     public boolean isFluidContainer() {
-        return FluidUtil.getFluidHandler(internal()).isPresent();
+        return ItemAccess.forStack(internal()).getCapability(Capabilities.Fluid.ITEM) != null;
     }
 
     /** Can be burnt in a furnace */
@@ -212,7 +214,7 @@ public class ItemStack {
      * Think about milk bucket when crafting cakes
      */
     public ItemStack getRemainder() {
-        net.minecraft.world.item.ItemStack remainder = internal().getItem().getCraftingRemainder(internal());
+        net.minecraft.world.item.ItemStack remainder = internal().getItem().getCraftingRemainder(internal()).create();
         if (remainder != net.minecraft.world.item.ItemStack.EMPTY) {
             return new ItemStack(remainder);
         }

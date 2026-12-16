@@ -16,7 +16,6 @@ import cam72cam.mod.resource.Identifier;
 import cam72cam.mod.world.World;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -45,7 +44,7 @@ public class GuiRegistry {
 
     public static void registerEvents() {
         CommonEvents.CONTAINER_REGISTRY.subscribe(helper ->
-                     helper.register(Objects.requireNonNull(ResourceLocation.tryBuild(ModCore.MODID, "alltheguis")), TYPE));
+                     helper.register(Objects.requireNonNull(net.minecraft.resources.Identifier.tryBuild(ModCore.MODID, "alltheguis")), TYPE));
     }
 
 

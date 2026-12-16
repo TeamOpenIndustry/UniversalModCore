@@ -14,8 +14,7 @@
     "data_registry.MixinMinecraftServer",
     "data_registry.MixinRecipeManager",
     "data_registry.MixinTagCollection",
-    "large_entity_collision.MixinEntitySectionStorage",
-    "pipeline_access.MixinValidationRenderPass"
+    "large_entity_collision.MixinEntitySectionStorage"
   ],
   "client": [
     "data_registry.MixinSpriteResourceLoader",

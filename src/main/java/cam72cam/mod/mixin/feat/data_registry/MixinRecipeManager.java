@@ -3,7 +3,6 @@ package cam72cam.mod.mixin.feat.data_registry;
 import cam72cam.mod.event.platform.RegisterRecipeEvent;
 import cam72cam.mod.util.RegistryUtil;
 import com.llamalad7.mixinextras.sugar.Local;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -30,7 +29,7 @@ public abstract class MixinRecipeManager extends SimplePreparableReloadListener<
 
     @Inject(method = "prepare(Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/util/profiling/ProfilerFiller;)Lnet/minecraft/world/item/crafting/RecipeMap;",
             at = @At(value = "INVOKE", target = "Ljava/util/SortedMap;forEach(Ljava/util/function/BiConsumer;)V"))
-    public void captureBuilder(ResourceManager p_379845_, ProfilerFiller p_380058_, CallbackInfoReturnable<RecipeMap> cir, @Local SortedMap<ResourceLocation, Recipe<?>> map) {
+    public void captureBuilder(ResourceManager p_379845_, ProfilerFiller p_380058_, CallbackInfoReturnable<RecipeMap> cir, @Local SortedMap<net.minecraft.resources.Identifier, Recipe<?>> map) {
         RegistryUtil.recipeBuildingContext(this.getContext());
         RegisterRecipeEvent event = new RegisterRecipeEvent(map);
         ModLoader.postEvent(event);

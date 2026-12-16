@@ -63,7 +63,7 @@ public final class DamageType {
     }
 
     private DamageType(ResourceKey<net.minecraft.world.damagesource.DamageType> key) {
-        this.id = new Identifier(key.location());
+        this.id = new Identifier(key.identifier());
         this.internal = key;
     }
 

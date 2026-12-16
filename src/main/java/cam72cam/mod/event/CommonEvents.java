@@ -27,6 +27,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -150,7 +151,7 @@ public class CommonEvents {
             boolean onBroken(Level world, BlockPos pos, Player player);
         }
         @SubscribeEvent
-        public static void onBlockBreakEvent(BlockEvent.BreakEvent event) {
+        public static void onBlockBreakEvent(BreakBlockEvent event) {
             if (!Block.BROKEN.executeCancellable(x -> x.onBroken((Level)event.getLevel(), event.getPos(), event.getPlayer()))) {
                 event.setCanceled(true);
             }

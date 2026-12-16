@@ -15,7 +15,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -236,7 +235,7 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
 
     @Override
     public EntityType<?> getType() {
-        return legacyId == null ? super.getType() : BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.tryParse(legacyId)).orElseThrow().value();
+        return legacyId == null ? super.getType() : BuiltInRegistries.ENTITY_TYPE.get(net.minecraft.resources.Identifier.tryParse(legacyId)).orElseThrow().value();
     }
 
     /* ITickable */
@@ -270,7 +269,7 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
     /* Player Interact */
     /** @see IClickable */
     @Override
-    public final InteractionResult interact(net.minecraft.world.entity.player.Player player, InteractionHand hand) {
+    public InteractionResult interact(net.minecraft.world.entity.player.Player player, InteractionHand hand, Vec3 location) {
         return iClickable.onClick(new Player(player), Player.Hand.from(hand)).internal;
     }
 
@@ -356,7 +355,7 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
      */
     @Override
     public final void addPassenger(Entity entity) {
-        if (!level().isClientSide) {
+        if (!level().isClientSide()) {
             SeatEntity seat = new SeatEntity(SeatEntity.TYPE, level());
             seat.setup(this, entity);
             cam72cam.mod.entity.Entity passenger = self.getWorld().getEntity(entity);
@@ -396,7 +395,7 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
 
         Vec3d offset = passengerPositions.get(passenger.getUUID());
 
-        if (!level().isClientSide) {
+        if (!level().isClientSide()) {
             if (offset == null) {
                 offset = iRidable.getMountOffset(passenger, calculatePassengerOffset(passenger));
             }
@@ -419,7 +418,7 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
 //            pos = pos.add(motion);
 //        }
         passenger.setPosition(pos);
-        if (!level().isClientSide) {
+        if (!level().isClientSide()) {
             passenger.setVelocity(motion);
         }
 
@@ -428,7 +427,7 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
 
         seat.shouldSit = iRidable.shouldRiderSit(passenger);
 
-        if (!level().isClientSide) {
+        if (!level().isClientSide()) {
             new PassengerPositionsPacket(this).sendToObserving(self);
         }
     }
@@ -451,7 +450,7 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
             offset = other.internal.iRidable.getMountOffset(entity, offset);
             other.internal.passengerPositions.put(entity.getUUID(), offset);
             this.passengerPositions.remove(entity.getUUID());
-            if (!level().isClientSide) {
+            if (!level().isClientSide()) {
                 new PassengerSeatPacket(other, entity).sendToObserving(self);
                 new PassengerPositionsPacket(this).sendToObserving(self);
             }

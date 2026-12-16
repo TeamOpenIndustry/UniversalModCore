@@ -18,7 +18,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -66,7 +65,7 @@ public abstract class Packet {
             return;
         }
         definitions.put(packet.id, new PacketDefinition(packet.id, sup, dir));
-        ResourceLocation name = ResourceLocation.tryBuild(ModCore.MODID, sup.get().getClass().getName().toLowerCase(Locale.ROOT).replace("$", "."));
+        net.minecraft.resources.Identifier name = net.minecraft.resources.Identifier.tryBuild(ModCore.MODID, sup.get().getClass().getName().toLowerCase(Locale.ROOT).replace("$", "."));
         CustomPacketPayload.Type<Message> type = new CustomPacketPayload.Type<>(name);
         CommonEvents.Networking.REGISTER_PACKET.subscribe(reg -> {
             IPayloadHandler<Message> handler = (msg, context) -> {
@@ -193,7 +192,7 @@ public abstract class Packet {
     /** Forge message construct.  Do not use directly */
     public static class Message implements CustomPacketPayload {
         Packet packet;
-        ResourceLocation location;
+        net.minecraft.resources.Identifier location;
         CustomPacketPayload.Type<Message> type;
 
         public static StreamCodec<FriendlyByteBuf, Message> codec = StreamCodec.composite(
@@ -220,7 +219,7 @@ public abstract class Packet {
         }
 
         private void initLocation() {
-            this.location = ResourceLocation.fromNamespaceAndPath(ModCore.MODID, packet.getClass().getName().toLowerCase(Locale.ROOT).replace("$", "."));
+            this.location = net.minecraft.resources.Identifier.fromNamespaceAndPath(ModCore.MODID, packet.getClass().getName().toLowerCase(Locale.ROOT).replace("$", "."));
             this.type = new Type<>(location);
         }
 

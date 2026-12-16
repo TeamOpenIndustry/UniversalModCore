@@ -27,7 +27,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -42,14 +41,16 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.model.data.ModelData;
 import net.neoforged.neoforge.model.data.ModelProperty;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -133,7 +134,8 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
                 BlockPos pos = new BlockPos(data.getInt("x").orElseThrow(),
                                             data.getInt("y").orElseThrow(),
                                             data.getInt("z").orElseThrow());
-                data.putString("id", BlockEntityType.getKey(((EntityBlock)myState.getBlock()).newBlockEntity(pos, Blocks.AIR.defaultBlockState()).getType()).toString());
+                net.minecraft.resources.Identifier ident = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(((EntityBlock)myState.getBlock()).newBlockEntity(pos, Blocks.AIR.defaultBlockState()).getType());
+                data.putString("id", ident.toString());
                 return myState;
             }
             return null;
@@ -330,7 +332,7 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
     @Override
     public void setChanged() {
         super.setChanged();
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             level.sendBlockUpdated(getBlockPos(), level.getBlockState(getBlockPos()), level.getBlockState(getBlockPos()), 1 + 2 + 8);
             level.updateNeighborsAt(worldPosition, level.getBlockState(getBlockPos()).getBlock());
         }
@@ -345,19 +347,7 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
     public final SingleCache<IBoundingBox, AABB> bbCache =
             new SingleCache<>(internal -> BoundingBox.from(internal).move(getBlockPos().getX(), getBlockPos().getY(), getBlockPos().getZ()));
 
-    public static final BlockCapability<IItemHandler, Direction> ITEM_HANDLER_BLOCK =
-            BlockCapability.create(ResourceLocation.tryBuild(ModCore.MODID, "item_handler"),
-                                   IItemHandler.class, Direction.class);
-
-    public static final BlockCapability<IFluidHandler, Direction> FLUID_HANDLER_BLOCK =
-            BlockCapability.create(ResourceLocation.tryBuild(ModCore.MODID, "fluid_handler"),
-                                   IFluidHandler.class, Direction.class);
-
-    public static final BlockCapability<IEnergyStorage, Direction> ENERGY_HANDLER_BLOCK =
-            BlockCapability.create(ResourceLocation.tryBuild(ModCore.MODID, "energy_handler"),
-                                   IEnergyStorage.class, Direction.class);
-
-    public IItemHandler getItemHandler(@Nullable Direction side) {
+    public ResourceHandler<ItemResource> getItemHandler(@Nullable Direction side) {
         IInventory target = getInventory(Facing.from(side));
         if (target == null) {
             return null;
@@ -403,7 +393,7 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
         };
     }
 
-    public IFluidHandler getFluidHandler(@Nullable Direction side) {
+    public ResourceHandler<FluidResource> getFluidHandler(@Nullable Direction side) {
         ITank target = getTank(Facing.from(side));
         if (target == null) {
             return null;
@@ -452,7 +442,7 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
         };
     }
 
-    public IEnergyStorage getEnergyStorage(@Nullable Direction side) {
+    public EnergyHandler getEnergyStorage(@Nullable Direction side) {
         IEnergy target = getEnergy(Facing.from(side));
         if (target == null) {
             return null;
@@ -490,24 +480,13 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
         };
     }
 
-    public boolean hasCapacity(BlockCapability<?, Direction> capability, Direction side) {
-        if (capability == ITEM_HANDLER_BLOCK) {
-            return getInventory(Facing.from(side)) != null;
-        } else if (capability == FLUID_HANDLER_BLOCK) {
-            return getTank(Facing.from(side)) != null;
-        } else if (capability == ENERGY_HANDLER_BLOCK) {
-            return getEnergy(Facing.from(side)) != null;
-        }
-        return false;
-    }
-
     /*
     New Functionality
     */
 
     /** @return If the BlockEntity instance is loaded */
     public boolean isLoaded() {
-        return level != null && (!level.isClientSide || hasTileData);
+        return level != null && (!level.isClientSide() || hasTileData);
     }
 
     /** @return The instance of the BlockEntity if possible */

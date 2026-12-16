@@ -28,7 +28,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import org.jetbrains.annotations.ApiStatus;
@@ -79,7 +78,7 @@ public class ItemRender {
 
     static {
         ClientEvents.REGISTER_SPECIAL_MODEL.subscribe(e ->
-                         e.register(ResourceLocation.fromNamespaceAndPath(ModCore.MODID, "items"), UMCItemModelRenderer.Unbaked.MAP_CODEC));
+                         e.register(net.minecraft.resources.Identifier.fromNamespaceAndPath(ModCore.MODID, "items"), UMCItemModelRenderer.Unbaked.MAP_CODEC));
     }
 
     /** Register a simple image for an item */

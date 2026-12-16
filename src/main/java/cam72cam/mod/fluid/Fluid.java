@@ -1,7 +1,6 @@
 package cam72cam.mod.fluid;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluids;
 
 import java.util.ArrayList;
@@ -30,7 +29,7 @@ public class Fluid {
     public static Fluid getFluid(String type) {
         if (!registryCache.containsKey(type)) {
             List<net.minecraft.world.level.material.Fluid> fluids = new ArrayList<>();
-            for (ResourceLocation key : BuiltInRegistries.FLUID.keySet()) {
+            for (net.minecraft.resources.Identifier key : BuiltInRegistries.FLUID.keySet()) {
                 if (key.getPath().equals(type)) {
                     net.minecraft.world.level.material.Fluid fluid = BuiltInRegistries.FLUID.get(key).orElseThrow().value();
                     if (!BuiltInRegistries.FLUID.getDefaultKey().equals(BuiltInRegistries.FLUID.getKey(fluid))) {

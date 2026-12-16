@@ -6,7 +6,6 @@ import com.google.gson.JsonElement;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.ServerAdvancementManager;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -32,8 +31,8 @@ public class MixinAdvancement {
 
     @Inject(method = "apply(Ljava/util/Map;Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/util/profiling/ProfilerFiller;)V",
             at = @At(value = "INVOKE", target = "Lcom/google/common/collect/ImmutableMap$Builder;buildOrThrow()Lcom/google/common/collect/ImmutableMap;"))
-    public void postAdvancementReload(Map<ResourceLocation, JsonElement> p_136034_, ResourceManager p_136035_, ProfilerFiller p_136036_, CallbackInfo ci,
-                                      @Local ImmutableMap.Builder<ResourceLocation, AdvancementHolder> map) {
+    public void postAdvancementReload(Map<net.minecraft.resources.Identifier, JsonElement> p_136034_, ResourceManager p_136035_, ProfilerFiller p_136036_, CallbackInfo ci,
+                                      @Local ImmutableMap.Builder<net.minecraft.resources.Identifier, AdvancementHolder> map) {
         RegisterAdvancementEvent event = new RegisterAdvancementEvent(map, registries);
         ModLoader.postEvent(event);
     }

@@ -9,7 +9,6 @@ import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.TickableSoundInstance;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.sounds.WeighedSoundEvents;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,7 +26,7 @@ class ClientSound extends AbstractSoundInstance implements TickableSoundInstance
 
     private final WeighedSoundEvents accessor;
 
-    protected ClientSound(ResourceLocation soundId, SoundCategory categoryIn, boolean repeats, float attenuationDistance, float scale) {
+    protected ClientSound(net.minecraft.resources.Identifier soundId, SoundCategory categoryIn, boolean repeats, float attenuationDistance, float scale) {
         super(soundId, categoryIn.category, Minecraft.getInstance().font.random);
         this.volume = 1;
         this.pitch = 1;
@@ -38,9 +37,9 @@ class ClientSound extends AbstractSoundInstance implements TickableSoundInstance
         this.attenuationDistance = attenuationDistance;
         this.scale = scale;
 
-        this.sound = new Sound(getLocation(), r -> 1, r -> 1,  1, Sound.Type.FILE, false, false, (int) attenuationDistance) {
+        this.sound = new Sound(getIdentifier(), r -> 1, r -> 1,  1, Sound.Type.FILE, false, false, (int) attenuationDistance) {
             @Override
-            public ResourceLocation getPath() {
+            public net.minecraft.resources.Identifier getPath() {
                 return soundId;
             }
         };

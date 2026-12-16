@@ -51,11 +51,11 @@ if (!"release".equalsIgnoreCase(System.getProperty("target"))) {
         umcVersion += "-unknown"
     }
 }
-version = "1.21.8-neoforge-" + umcVersion
+version = "26.1.2-neoforge-" + umcVersion
 group = "cam72cam.universalmodcore" // http://maven.apache.org/guides/mini/guide-naming-conventions.html
 archivesBaseName = "UniversalModCore"
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 println('Java: ' + System.getProperty('java.version') + ' JVM: ' + System.getProperty('java.vm.version') + '(' + System.getProperty('java.vendor') + ') Arch: ' + System.getProperty('os.arch'))
 
 // Default run configurations.
@@ -129,7 +129,7 @@ repositories {
 }
 
 dependencies {
-    implementation "net.neoforged:neoforge:21.8.54"
+    implementation "net.neoforged:neoforge:26.1.2.130"
     compileOnly 'org.jetbrains:annotations:26.1.0'
 
     //testImplementation ('junit:junit:4.13')
@@ -147,24 +147,14 @@ repositories {
     }
 }
 
-var mappingsAttribute = Attribute.of("net.minecraft.mappings", String.class)
-
 dependencies {
-    attributesSchema {
-        attribute(mappingsAttribute)
-    }
-
     //Iris
-    implementation "curse.maven:sodium-394468:7207591"
-    implementation "curse.maven:irisshaders-455508:7088025"
+    implementation "curse.maven:sodium-394468:10124920"
+    implementation "curse.maven:irisshaders-455508:8868960"
 
     //Lamb Dynamic Lights
-    compileOnly("dev.lambdaurora.lambdynamiclights:lambdynamiclights-api:4.8.7+1.21.8") {
-        attributes {
-            attribute(mappingsAttribute, "mojmap")
-        }
-    }
-    runtimeOnly "curse.maven:lambdynamiclights-393442:7306479"
+    compileOnly "dev.lambdaurora.lambdynamiclights:lambdynamiclights-api:4.11.3+26.1.2"
+    runtimeOnly "dev.lambdaurora.lambdynamiclights:lambdynamiclights-runtime:4.11.3+26.1.2"
 }
 
 jar {

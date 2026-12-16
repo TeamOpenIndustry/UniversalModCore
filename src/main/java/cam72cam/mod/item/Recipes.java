@@ -8,8 +8,8 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.crafting.*;
 
 import java.util.ArrayList;
@@ -46,7 +46,7 @@ public class Recipes {
                     }
                 }
 
-                ResourceLocation itemName = BuiltInRegistries.ITEM.getKey(item.internal().getItem());
+                net.minecraft.resources.Identifier itemName = BuiltInRegistries.ITEM.getKey(item.internal().getItem());
 
                 int height = ingredients.length / width;
                 List<Optional<Ingredient>> input = NonNullList.withSize(ingredients.length, Optional.empty());
@@ -64,7 +64,10 @@ public class Recipes {
                     }
                 }
 
-                ShapedRecipe recipe = new ShapedRecipe("", CraftingBookCategory.MISC, new ShapedRecipePattern(width, height, input, Optional.empty()), item.internal());
+                Recipe.CommonInfo commonInfo = new Recipe.CommonInfo(false);
+                CraftingRecipe.CraftingBookInfo bookInfo = new CraftingRecipe.CraftingBookInfo(CraftingBookCategory.MISC, "");
+                ShapedRecipe recipe = new ShapedRecipe(commonInfo, bookInfo, new ShapedRecipePattern(width, height, input, Optional.empty()),
+                                                       new ItemStackTemplate(item.internal().getItem()));
                 event.registerCraftingRecipe(new RecipeHolder<>(ResourceKey.create(Registries.RECIPE, itemName), recipe), ingredients);
             });
         }

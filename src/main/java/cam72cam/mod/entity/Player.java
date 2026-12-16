@@ -34,11 +34,11 @@ public class Player extends Entity {
     }
 
     public void sendMessage(PlayerMessage o) {
-        internal.displayClientMessage(o.internal, false);
+        internal.sendSystemMessage(o.internal);
     }
 
     public void sendActionBarMessage(PlayerMessage o){
-        internal.displayClientMessage(o.internal, true);
+        internal.sendOverlayMessage(o.internal);
     }
 
     public boolean isCrouching() {
@@ -99,7 +99,7 @@ public class Player extends Entity {
         private final PermissionNode<Boolean> node;
 
         private PermissionAction(String node, boolean opRequiredDefault) {
-            this.node = new PermissionNode<>("permission", node, PermissionTypes.BOOLEAN, ((player, playerUUID, context) -> !opRequiredDefault || player != null && player.level().getServer().getPlayerList().isOp(player.getGameProfile())));
+            this.node = new PermissionNode<>("permission", node, PermissionTypes.BOOLEAN, ((player, _, _) -> !opRequiredDefault || player != null && player.level().getServer().getPlayerList().isOp(player.nameAndId())));
             CommonEvents.Permissions.NODES.subscribe(event -> event.addNodes(this.node));
         }
     }

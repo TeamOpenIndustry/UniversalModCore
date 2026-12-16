@@ -1,6 +1,5 @@
 package cam72cam.mod.resource;
 
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.IoSupplier;
 import org.apache.commons.io.FilenameUtils;
 
@@ -13,21 +12,21 @@ import java.util.Locale;
 /** Pair(domain, path).  Used to reference registry entries and resource pack contents alike */
 public class Identifier {
     /** MC Construct, do not use directly */
-    public final ResourceLocation internal;
+    public final net.minecraft.resources.Identifier internal;
 
     /** Wrap MC Construct, do not use directly */
-    public Identifier(ResourceLocation internal) {
+    public Identifier(net.minecraft.resources.Identifier internal) {
         this.internal = internal;
     }
 
     /** Parse identifier from string (domain:path) */
     public Identifier(String ident) {
-        this(ResourceLocation.tryParse(ident.toLowerCase(Locale.ROOT)));
+        this(net.minecraft.resources.Identifier.tryParse(ident.toLowerCase(Locale.ROOT)));
     }
 
     /** Standard constructor */
     public Identifier(String domain, String path) {
-        this(ResourceLocation.tryBuild(domain.toLowerCase(Locale.ROOT), path.toLowerCase(Locale.ROOT)));
+        this(net.minecraft.resources.Identifier.tryBuild(domain.toLowerCase(Locale.ROOT), path.toLowerCase(Locale.ROOT)));
     }
 
     @Override

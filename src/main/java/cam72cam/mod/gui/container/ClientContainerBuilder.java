@@ -14,7 +14,6 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 
 import java.util.function.Supplier;
@@ -231,7 +230,7 @@ public class ClientContainerBuilder extends AbstractContainerScreen<ServerContai
             spriteId = "minecraft:block/fire_1";
         }
 
-        TextureAtlasSprite sprite = minecraft.getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(ResourceLocation.tryParse(spriteId));
+        TextureAtlasSprite sprite = minecraft.getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(net.minecraft.resources.Identifier.tryParse(spriteId));
         RenderSystem.setShaderTexture(0, minecraft.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView());
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, 0, 16, 16);
     }

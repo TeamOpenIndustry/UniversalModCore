@@ -42,10 +42,13 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.SpecialPlantable;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedDeque;
@@ -79,17 +82,17 @@ public class World {
 
     private World(Level world) {
         internal = world;
-        isClient = world.isClientSide;
-        isServer = !world.isClientSide;
+        isClient = world.isClientSide();
+        isServer = !world.isClientSide();
     }
 
     /** Helper function to get a world map (client or server) */
     private static Map<String, World> getWorldMap(Level world) {
-        return world.isClientSide ? clientWorlds : serverWorlds;
+        return world.isClientSide() ? clientWorlds : serverWorlds;
     }
     /** Helper function to get a world in it's respective map */
     private static World getWorld(Level world){
-        return getWorldMap(world).get(world.dimension().location().toString());
+        return getWorldMap(world).get(world.dimension().identifier().toString());
     }
 
     /** Load world hander, sets up maps and internal handlers */
@@ -117,7 +120,7 @@ public class World {
 
         CommonEvents.World.LOAD.subscribe(World::loadWorld);
 
-        CommonEvents.World.UNLOAD.subscribe(world -> getWorldMap(world).remove(world.dimension().location().toString()));
+        CommonEvents.World.UNLOAD.subscribe(world -> getWorldMap(world).remove(world.dimension().identifier().toString()));
 
         CommonEvents.World.TICK.subscribe(world -> onTicks.forEach(fn -> fn.accept(get(world))));
 
@@ -142,7 +145,7 @@ public class World {
 
     private void checkLoadedEntities() {
         Iterable<net.minecraft.world.entity.Entity> internalEntities;
-        if (FMLEnvironment.dist.isClient()) {
+        if (FMLEnvironment.getDist().isClient()) {
             internalEntities = clientEntities();
         } else {
             internalEntities = serverEntities();
@@ -195,7 +198,7 @@ public class World {
 
     /** World's internal ID, Not recommended for general use. */
     public String getId() {
-        return internal.dimension().location().toString();
+        return internal.dimension().identifier().toString();
     }
 
     /* Event Methods */
@@ -668,13 +671,13 @@ public class World {
     /** Get the inventory at this block (accessed from given side) */
     public IInventory getInventory(Vec3i offset, Facing dir) {
 		if (dir != null) {
-			IItemHandler capability = internal.getCapability(TileEntity.ITEM_HANDLER_BLOCK, offset.internal(), dir.internal);
+			ResourceHandler<ItemResource> capability = internal.getCapability(Capabilities.Item.BLOCK, offset.internal(), dir.internal);
             if (capability instanceof IItemHandlerModifiable) {
                 return IInventory.from((IItemHandlerModifiable) capability);
             }
 		} else {
             for(Facing facing : Facing.values()){
-                IItemHandler capability = internal.getCapability(TileEntity.ITEM_HANDLER_BLOCK, offset.internal(), facing.internal);
+                IItemHandler capability = internal.getCapability(Capabilities.Item.BLOCK, offset.internal(), facing.internal);
                 if (capability instanceof IItemHandlerModifiable) {
                     return IInventory.from((IItemHandlerModifiable) capability);
                 }

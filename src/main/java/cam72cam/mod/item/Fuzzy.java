@@ -7,7 +7,6 @@ import cam72cam.mod.util.RegistryUtil;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import cam72cam.mod.resource.BuiltinPack;
 import cam72cam.mod.resource.Identifier;
 import net.minecraft.tags.ItemTags;
@@ -36,8 +35,8 @@ public class Fuzzy {
     public static final Fuzzy PISTON = new Fuzzy("piston").add(Items.PISTON);
 
     public static final Fuzzy GOLD_INGOT = new Fuzzy(Tags.Items.INGOTS_GOLD, "ingotGold").add(Items.GOLD_INGOT);
-    public static final Fuzzy STEEL_INGOT = new Fuzzy(ItemTags.create(ResourceLocation.parse("c:ingots/steel")), "ingotSteel");
-    public static final Fuzzy STEEL_BLOCK = new Fuzzy(ItemTags.create(ResourceLocation.parse("c:storage_blocks/steel")), "blockSteel");
+    public static final Fuzzy STEEL_INGOT = new Fuzzy(ItemTags.create(net.minecraft.resources.Identifier.parse("c:ingots/steel")), "ingotSteel");
+    public static final Fuzzy STEEL_BLOCK = new Fuzzy(ItemTags.create(net.minecraft.resources.Identifier.parse("c:storage_blocks/steel")), "blockSteel");
     public static final Fuzzy IRON_INGOT = new Fuzzy(Tags.Items.INGOTS_IRON, "ingotIron").add(Items.IRON_INGOT);
     public static final Fuzzy IRON_BLOCK = new Fuzzy(Tags.Items.STORAGE_BLOCKS_IRON, "blockIron").add(Blocks.IRON_BLOCK);
     public static final Fuzzy IRON_BARS = new Fuzzy("barsIron").add(Blocks.IRON_BARS);
@@ -130,8 +129,8 @@ public class Fuzzy {
     private Fuzzy(String ident) {
         this(ItemTags.create(
 				Objects.requireNonNull(ident.contains(":")
-									   ? ResourceLocation.tryParse(ident.toLowerCase(Locale.ROOT))
-									   : ResourceLocation.tryBuild("c", ident.toLowerCase(Locale.ROOT)))
+									   ? net.minecraft.resources.Identifier.tryParse(ident.toLowerCase(Locale.ROOT))
+									   : net.minecraft.resources.Identifier.tryBuild("c", ident.toLowerCase(Locale.ROOT)))
         ), ident);
     }
 

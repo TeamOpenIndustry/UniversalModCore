@@ -6,8 +6,8 @@ import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.client.gui.render.state.GuiItemRenderState;
 import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
+import net.minecraft.client.renderer.state.gui.GuiItemRenderState;
 import org.joml.Matrix3x2f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -32,8 +32,8 @@ public class MixinGuiItemRenderState {
     private ScreenRectangle bounds;
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void allowOversizedModel(String name, Matrix3x2f pose, TrackingItemStackRenderState state,
-                                     int x, int y, ScreenRectangle scissor, CallbackInfo ci) {
+    private void allowOversizedModel(Matrix3x2f pose, TrackingItemStackRenderState state, int x, int y,
+                                     ScreenRectangle scissorArea, CallbackInfo ci) {
         if (!(state.getModelIdentity() instanceof List<?> identity)
                 || identity.stream().noneMatch(part -> part instanceof ItemStack stack
                    && ItemRender.hasSpecialModel(stack))) {

@@ -20,7 +20,6 @@ import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL32;
@@ -36,7 +35,7 @@ public class RenderContext {
     public static final Supplier<String> UMC_DEBUG = () -> "UMC";
 
     // Iris' NeoForge pipeline builder inherits the entity/shadow shader classification from the parent.
-    private static final ResourceLocation SHADER = ResourceLocation.fromNamespaceAndPath(ModCore.MODID, "umc_core");
+    private static final net.minecraft.resources.Identifier SHADER = net.minecraft.resources.Identifier.fromNamespaceAndPath(ModCore.MODID, "umc_core");
     public static final RenderPipeline UMC_CORE = RenderPipelines.ENTITY_SOLID.toBuilder()
             .withLocation(SHADER).withVertexShader(SHADER).withFragmentShader(SHADER)
             .withShaderDefine("ALPHA_CUTOUT", 1f / 255)
@@ -275,7 +274,7 @@ public class RenderContext {
         PipelineKey key = new PipelineKey(base, format, mode, depth, cull, write, blend);
         return PIPELINE_CACHE.computeIfAbsent(key, k -> {
             RenderPipeline.Builder builder = k.base.toBuilder()
-                                                   .withLocation(ResourceLocation.fromNamespaceAndPath(ModCore.MODID, "variant/" + PIPELINE_CACHE.size()))
+                                                   .withLocation(net.minecraft.resources.Identifier.fromNamespaceAndPath(ModCore.MODID, "variant/" + PIPELINE_CACHE.size()))
                                                    .withVertexFormat(k.format, k.mode)
                                                    .withDepthTestFunction(k.depth).withCull(k.cull).withDepthWrite(k.depthWrite);
             return (k.blend == null ? builder.withoutBlend() : builder.withBlend(k.blend)).build();

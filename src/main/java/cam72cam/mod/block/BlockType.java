@@ -75,7 +75,7 @@ public abstract class BlockType {
         });
 
         CommonEvents.Block.REGISTER_CAPABILITY.subscribe(event -> {
-            event.registerBlock(Capabilities.ItemHandler.BLOCK,
+            event.registerBlock(Capabilities.Item.BLOCK,
                                 (level, pos, state, be, side) -> {
                                     if (be instanceof TileEntity tile) {
                                         return tile.getItemHandler(side);
@@ -83,7 +83,7 @@ public abstract class BlockType {
                                     return null;
                                 },
                                 internal);
-            event.registerBlock(Capabilities.FluidHandler.BLOCK,
+            event.registerBlock(Capabilities.Fluid.BLOCK,
                                 (level, pos, state, be, side) -> {
                                     if (be instanceof TileEntity tile) {
                                         return tile.getFluidHandler(side);
@@ -91,7 +91,7 @@ public abstract class BlockType {
                                     return null;
                                 },
                                 internal);
-            event.registerBlock(Capabilities.EnergyStorage.BLOCK,
+            event.registerBlock(Capabilities.Energy.BLOCK,
                                 (level, pos, state, be, side) -> {
                                     if (be instanceof TileEntity tile) {
                                         return tile.getEnergyStorage(side);

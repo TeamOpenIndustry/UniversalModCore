@@ -5,19 +5,22 @@ import cam72cam.mod.serialization.TagCompound;
 import cam72cam.mod.serialization.TagField;
 import cam72cam.mod.serialization.TagMapped;
 import cam72cam.mod.util.RegistryUtil;
+import net.minecraft.core.NonNullList;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jetbrains.annotations.ApiStatus;
 
-import javax.annotation.Nonnull;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -25,7 +28,7 @@ import java.util.function.Function;
 /** Standard IInventory implementation */
 @TagMapped(ItemStackHandler.TagMapper.class)
 public class ItemStackHandler implements IInventory {
-    public final net.neoforged.neoforge.items.ItemStackHandler internal;
+    public final ItemStackHandlerWrapper internal;
     protected BiPredicate<Integer, ItemStack> checkSlot = (integer, itemStack) -> true;
     private final List<Consumer<Integer>> onChanged = new ArrayList<>();
     private Function<Integer, Integer> slotLimit = null;
@@ -57,58 +60,76 @@ public class ItemStackHandler implements IInventory {
 
         List<ItemStack> keep = new ArrayList<>();
         List<ItemStack> extra = new ArrayList<>();
-        if (internal.getSlots() > inventorySize) {
-            for (int i = 0; i < internal.getSlots(); i++) {
+        if (internal.size() > inventorySize) {
+            for (int i = 0; i < internal.size(); i++) {
                 (i < inventorySize ? keep : extra).add(get(i));
             }
         }
-        internal.setSize(inventorySize);
+        internal.resize(inventorySize);
         for (int i = 0; i < keep.size(); i++) {
-            internal.setStackInSlot(i, keep.get(i).internal());
+            internal.setUnchecked(i, ItemResource.of(keep.get(i).internal()), keep.get(i).getCount());
         }
         return extra;
     }
 
     @Override
     public int getSlotCount() {
-        return internal.getSlots();
+        return internal.size();
     }
 
     @Override
     public ItemStack get(int slot) {
-        return new ItemStack(internal.getStackInSlot(slot));
+        return new ItemStack(internal.getResource(slot).toStack());
     }
 
     @Override
     public void set(int slot, ItemStack stack) {
-        internal.setStackInSlot(slot, stack.internal());
+        internal.set(slot, ItemResource.of(stack.internal()), stack.getCount());
     }
 
     /** Don't call this method unless you know what you're doing! */
     @ApiStatus.AvailableSince("1.3.2")
     public void setUnchecked(int slot, ItemStack stack) {
-        ((ItemStackHandlerWrapper)internal).setStackInSlotUnchecked(slot, stack.internal());
+        internal.setUnchecked(slot, ItemResource.of(stack.internal()), stack.getCount());
     }
 
     @Override
     public ItemStack insert(int slot, ItemStack stack, boolean simulate) {
-        return new ItemStack(internal.insertItem(slot, stack.internal(), simulate));
+        ItemResource resource = internal.getResource(slot);
+        int cnt = stack.getCount();
+        try (Transaction tx = Transaction.open()) {
+            cnt -= internal.insert(slot, ItemResource.of(stack.internal()), cnt, tx);
+            if (!simulate) tx.commit();
+        }
+        return new ItemStack(resource.toStack(cnt));
     }
 
     /** Don't call this method unless you know what you're doing! */
     @ApiStatus.AvailableSince("1.3.2")
     public ItemStack insertUnchecked(int slot, ItemStack stack, boolean simulate) {
-        return new ItemStack(((ItemStackHandlerWrapper)internal).insertItemUnchecked(slot, stack.internal(), simulate));
+        ItemResource resource = internal.getResource(slot);
+        int cnt = stack.getCount();
+        try (Transaction tx = Transaction.open()) {
+            cnt -= internal.insertUnchecked(slot, ItemResource.of(stack.internal()), cnt, tx);
+            if (!simulate) tx.commit();
+        }
+        return new ItemStack(resource.toStack(cnt));
     }
 
     @Override
     public ItemStack extract(int slot, int amount, boolean simulate) {
-        return new ItemStack(internal.extractItem(slot, amount, simulate));
+        ItemResource resource = internal.getResource(slot);
+        int cnt = 0;
+        try (Transaction tx = Transaction.openRoot()) {
+            cnt = internal.extract(resource, amount, tx);
+            if (!simulate) tx.commit();
+        }
+        return new ItemStack(resource.toStack(cnt));
     }
 
     @Override
     public int getLimit(int slot) {
-        return internal.getSlotLimit(slot);
+        return internal.getCapacity(slot, ItemStack.EMPTY_RESOURCE);
     }
 
     @Deprecated
@@ -124,46 +145,49 @@ public class ItemStackHandler implements IInventory {
         internal.deserialize(input);
     }
 
-    class ItemStackHandlerWrapper extends net.neoforged.neoforge.items.ItemStackHandler {
+    class ItemStackHandlerWrapper extends ItemStacksResourceHandler {
         public ItemStackHandlerWrapper(int size) {
             super(size);
         }
 
         @Override
-        public void setStackInSlot(int slot, @Nonnull net.minecraft.world.item.ItemStack stack) {
-            if (checkSlot.test(slot, new ItemStack(stack))) {
-                super.setStackInSlot(slot, stack);
+        public void set(int slot, ItemResource resource, int amount) {
+            if (checkSlot.test(slot, new ItemStack(resource.toStack()))) {
+                super.set(slot, resource, amount);
             }
         }
 
         @Override
-        @Nonnull
-        public net.minecraft.world.item.ItemStack insertItem(int slot, @Nonnull net.minecraft.world.item.ItemStack stack, boolean simulate) {
-            return checkSlot.test(slot, new ItemStack(stack)) ? super.insertItem(slot, stack.copy(), simulate) : stack;
+        public int insert(int slot, ItemResource resource, int amount, TransactionContext transaction) {
+            return checkSlot.test(slot, new ItemStack(resource.toStack())) ? super.insert(slot, resource, amount, transaction) : 0;
         }
 
-        public void setStackInSlotUnchecked(int slot, @Nonnull net.minecraft.world.item.ItemStack stack) {
-            super.setStackInSlot(slot, stack);
+        public void setUnchecked(int slot, ItemResource resource, int amount) {
+            super.set(slot, resource, amount);
         }
 
-        public net.minecraft.world.item.ItemStack insertItemUnchecked(int slot, @Nonnull net.minecraft.world.item.ItemStack stack, boolean simulate) {
-            return super.insertItem(slot, stack.copy(), simulate);
-        }
-
-        @Override
-        public boolean isItemValid(int slot, @Nonnull net.minecraft.world.item.ItemStack stack) {
-            return checkSlot.test(slot, new ItemStack(stack));
+        public int insertUnchecked(int slot, ItemResource resource, int amount, TransactionContext transaction) {
+            return super.insert(slot, resource, amount, transaction);
         }
 
         @Override
-        public int getSlotLimit(int slot) {
-            return slotLimit == null ? super.getSlotLimit(slot) : Math.min(super.getSlotLimit(slot), slotLimit.apply(slot));
+        public boolean isValid(int slot, ItemResource resource) {
+            return checkSlot.test(slot, new ItemStack(resource.toStack()));
         }
 
         @Override
-        protected void onContentsChanged(int slot) {
-            super.onContentsChanged(slot);
+        protected int getCapacity(int slot, ItemResource resource) {
+            return slotLimit == null ? super.getCapacity(slot, resource) : Math.min(super.getCapacity(slot, resource), slotLimit.apply(slot));
+        }
+
+        @Override
+        protected void onContentsChanged(int slot, net.minecraft.world.item.ItemStack previousContents) {
+            super.onContentsChanged(slot, previousContents);
             onChanged.forEach(f -> f.accept(slot));
+        }
+
+        public void resize(int capacity) {
+            super.setStacks(NonNullList.withSize(capacity, net.minecraft.world.item.ItemStack.EMPTY));
         }
     }
 

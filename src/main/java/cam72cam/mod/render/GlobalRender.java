@@ -29,19 +29,20 @@ public class GlobalRender {
 
     /** Internal, hooked into event system directly */
     public static void registerClientEvents() {
-        // Nice to have GPU info in F3
-        ClientEvents.RENDER_DEBUG.subscribe(event -> {
-            if (Minecraft.getInstance().getDebugOverlay().showDebugScreen() && GPUInfo.hasGPUInfo()) {
-                int i;
-                for (i = 0; i < event.getRight().size(); i++) {
-                    if (event.getRight().get(i).startsWith("Display: ")) {
-                        i++;
-                        break;
-                    }
-                }
-                event.getRight().add(i, GPUInfo.debug());
-            }
-        });
+        // TODO 26.1
+//        // Nice to have GPU info in F3
+//        ClientEvents.RENDER_DEBUG.subscribe(event -> {
+//            if (Minecraft.getInstance().getDebugOverlay().showDebugScreen() && GPUInfo.hasGPUInfo()) {
+//                int i;
+//                for (i = 0; i < event.getRight().size(); i++) {
+//                    if (event.getRight().get(i).startsWith("Display: ")) {
+//                        i++;
+//                        break;
+//                    }
+//                }
+//                event.getRight().add(i, GPUInfo.debug());
+//            }
+//        });
     }
 
     /** Register a function that is called (with partial ticks) during the Block Entity render phase */

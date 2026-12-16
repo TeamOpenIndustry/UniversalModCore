@@ -7,7 +7,7 @@ import cam72cam.mod.util.SingleCache;
 import cam72cam.mod.world.World;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
@@ -219,7 +219,7 @@ public class Entity {
     }
 
     public void kill() {
-        internal.remove(!internal.level().isClientSide ? net.minecraft.world.entity.Entity.RemovalReason.KILLED : net.minecraft.world.entity.Entity.RemovalReason.DISCARDED); // TODO MAYBE BORK
+        internal.remove(!internal.level().isClientSide() ? net.minecraft.world.entity.Entity.RemovalReason.KILLED : net.minecraft.world.entity.Entity.RemovalReason.DISCARDED); // TODO MAYBE BORK
     }
 
     public final boolean isDead() {

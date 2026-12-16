@@ -94,7 +94,7 @@ public class ClientEvents {
     public static final Event<Consumer<RegisterTextureSpriteEvent>> TEXTURE_STITCH = new Event<>();
     public static final Event<Runnable> HACKS = new Event<>();
     public static final Event<Runnable> REGISTER_ENTITY = new Event<>();
-    public static final Event<Consumer<CustomizeGuiOverlayEvent.DebugText>> RENDER_DEBUG = new Event<>();
+//    public static final Event<Consumer<CustomizeGuiOverlayEvent.DebugText>> RENDER_DEBUG = new Event<>();
     public static final Event<Consumer<RenderGuiLayerEvent.Pre>> RENDER_OVERLAY = new Event<>();
     public static final Event<Consumer<RenderHighlightEvent.Block>> RENDER_MOUSEOVER = new Event<>();
     public static final Event<Consumer<SoundEngineLoadEvent>> SOUND_LOAD = new Event<>();
@@ -217,10 +217,10 @@ public class ClientEvents {
         }
 
 
-        @SubscribeEvent
-        public static void onDebugRender(CustomizeGuiOverlayEvent.DebugText event) {
-            RENDER_DEBUG.execute(x -> x.accept(event));
-        }
+//        @SubscribeEvent
+//        public static void onDebugRender(CustomizeGuiOverlayEvent.DebugText event) {
+//            RENDER_DEBUG.execute(x -> x.accept(event));
+//        }
 
         @SubscribeEvent
         public static void onOverlayEvent(RenderGuiLayerEvent.Pre event) {

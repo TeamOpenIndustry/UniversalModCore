@@ -12,12 +12,13 @@
   "mixins": [
     "always_shown_tab.MixinCreativeModeTab",
     "custom_bb_collision.MixinVoxelShapes",
-    "entity_data_migration.MixinChunkStorage",
-    "enable_sodium_dev.MixinNeoForgeClientConfig"
+    "enable_sodium_dev.MixinNeoForgeClientConfig",
+    "entity_data_migration.MixinChunkStorage"
   ],
   "client": [
     "block_replacement.MixinBlockStatePredictionHandler",
     "direct_draw_call.MixinLevelRenderer",
+    "legacy_key_catrgory.MixinKeyMapping$MixinCategory",
     "screen_navigation.MixinScreen"
   ]
 }

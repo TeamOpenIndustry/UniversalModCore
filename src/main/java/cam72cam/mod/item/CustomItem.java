@@ -15,7 +15,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
@@ -33,10 +32,10 @@ import java.util.function.Consumer;
 /** Implement to create/register a custom item */
 public abstract class CustomItem {
     public Item internal;
-    private final ResourceLocation identifier;
+    private final net.minecraft.resources.Identifier identifier;
 
     public CustomItem(String modID, String name) {
-        identifier = ResourceLocation.tryBuild(modID, name);
+        identifier = net.minecraft.resources.Identifier.tryBuild(modID, name);
 
         Item.Properties props = new Item.Properties().setId(ResourceKey.create(Registries.ITEM, identifier)).stacksTo(getStackSize());
         if (!getCreativeTabs().isEmpty()) {

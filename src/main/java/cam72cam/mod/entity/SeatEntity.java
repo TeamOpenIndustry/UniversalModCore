@@ -10,7 +10,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -30,7 +29,7 @@ import java.util.UUID;
 
 /** Seat construct to make multiple riders actually work */
 public class SeatEntity extends Entity implements IEntityWithComplexSpawn {
-    static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(ModCore.MODID, "seat");
+    static final net.minecraft.resources.Identifier ID = net.minecraft.resources.Identifier.fromNamespaceAndPath(ModCore.MODID, "seat");
     public static final EntityType<SeatEntity> TYPE = makeType();
 
     private static EntityType<SeatEntity> makeType() {
@@ -47,7 +46,7 @@ public class SeatEntity extends Entity implements IEntityWithComplexSpawn {
 
     static {
         World.onTick(SeatEntity::ticker);
-        if (FMLEnvironment.dist.isClient()) {
+        if (FMLEnvironment.getDist().isClient()) {
             ClientEvents.TICK_POST.subscribe(() -> {
                 if (MinecraftClient.isReady()) {
                     ticker(MinecraftClient.getPlayer().getWorld());
@@ -123,7 +122,7 @@ public class SeatEntity extends Entity implements IEntityWithComplexSpawn {
                     cam72cam.mod.entity.Entity toRide = World.get(level()).getEntity(passenger, cam72cam.mod.entity.Entity.class);
                     if (toRide != null) {
                         ModCore.debug("FORCE RIDER");
-                        toRide.internal.startRiding(this, true);
+                        toRide.internal.startRiding(this, true, true);
                         hasHadPassenger = true;
                     }
                 }

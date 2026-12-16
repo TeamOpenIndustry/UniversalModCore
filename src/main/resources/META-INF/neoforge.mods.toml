@@ -24,13 +24,13 @@ config="mixins.fix.universalmodcore.json"
 [[dependencies.universalmodcore]]
     modId="neoforge"
     type='required'
-    versionRange="[21.8.54,)"
+    versionRange="[26.1.2.130,)"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.universalmodcore]]
     modId="minecraft"
     type='required'
-    versionRange="[1.21.8]"
+    versionRange="[26.1.2]"
     ordering="NONE"
     side="BOTH"

@@ -10,12 +10,14 @@ import cam72cam.mod.text.PlayerMessage;
 import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.sprite.SpriteId;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -43,8 +45,8 @@ public class GUIHelpers {
     private static final AtomicInteger counter = new AtomicInteger(0);
 
     //Initial value
-    public static GuiGraphics graphics
-            = new GuiGraphics(Minecraft.getInstance(), Minecraft.getInstance().gameRenderer.guiRenderState);
+    public static GuiGraphicsExtractor graphics
+            = new GuiGraphicsExtractor(Minecraft.getInstance(), Minecraft.getInstance().gameRenderer.getGameRenderState().guiRenderState, 0, 0);
 
     /** Draw a solid color block */
     public static void drawRect(int x, int y, int width, int height, int color) {
@@ -61,8 +63,8 @@ public class GUIHelpers {
 
     /** Draw fluid block at coords */
     public static void drawFluid(Fluid fluid, int x, int y, int width, int height) {
-        TextureAtlasSprite sprite = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS)
-                                             .apply(IClientFluidTypeExtensions.of(fluid.internal.getFirst()).getStillTexture());
+        TextureAtlasSprite sprite = Minecraft.getInstance().getAtlasManager().get(new SpriteId(TextureAtlas.LOCATION_BLOCKS))
+                                             .apply(IClientFluidTypeExtensions.of(fluid.internal.getFirst()));
         drawSprite(sprite, IClientFluidTypeExtensions.of(fluid.internal.getFirst()).getTintColor(), x, y, width, height);
     }
 
@@ -70,7 +72,6 @@ public class GUIHelpers {
     private static void drawSprite(TextureAtlasSprite sprite, int col, int x, int y, int width, int height) {
         int iW = sprite.contents().width();
         int iH = sprite.contents().height();
-
         for (int offY = 0; offY < height; offY += iH) {
             int curHeight = Math.min(iH, height - offY);
             for (int offX = 0; offX < width; offX += iW) {

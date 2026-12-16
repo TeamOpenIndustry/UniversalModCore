@@ -3,7 +3,7 @@ package cam72cam.mod.gui.helpers;
 import cam72cam.mod.MinecraftClient;
 import cam72cam.mod.item.ItemStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Renderable;
@@ -70,7 +70,7 @@ public class ItemPickerGUI {
         }
 
         @Override
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
+        public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
             this.renderBackground(graphics, mouseX, mouseY, partialTicks);
             super.render(graphics, mouseX, mouseY, partialTicks);
 

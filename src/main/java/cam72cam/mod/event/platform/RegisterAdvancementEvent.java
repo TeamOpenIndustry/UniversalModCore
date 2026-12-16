@@ -1,16 +1,14 @@
 package cam72cam.mod.event.platform;
 
 import cam72cam.mod.item.Fuzzy;
-import cam72cam.mod.util.RegistryUtil;
 import com.google.common.collect.ImmutableMap;
 import net.minecraft.advancements.*;
-import net.minecraft.advancements.critereon.InventoryChangeTrigger;
-import net.minecraft.advancements.critereon.ItemPredicate;
-import net.minecraft.advancements.critereon.RecipeUnlockedTrigger;
+import net.minecraft.advancements.criterion.InventoryChangeTrigger;
+import net.minecraft.advancements.criterion.ItemPredicate;
+import net.minecraft.advancements.criterion.RecipeUnlockedTrigger;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.Recipe;
 import net.neoforged.bus.api.Event;
 import net.neoforged.fml.event.IModBusEvent;
@@ -23,17 +21,17 @@ import java.util.Optional;
  * Fired when advancement datapacks are reloaded
  */
 public class RegisterAdvancementEvent extends Event implements IModBusEvent {
-    private static final ResourceLocation RECIPE_ROOT = ResourceLocation.tryParse("minecraft:recipes/root");
-    private final ImmutableMap.Builder<ResourceLocation, AdvancementHolder> map;
+    private static final net.minecraft.resources.Identifier RECIPE_ROOT = net.minecraft.resources.Identifier.tryParse("minecraft:recipes/root");
+    private final ImmutableMap.Builder<net.minecraft.resources.Identifier, AdvancementHolder> map;
     private final HolderLookup.Provider registries;
 
-    public RegisterAdvancementEvent(ImmutableMap.Builder<ResourceLocation, AdvancementHolder> map, HolderLookup.Provider registries) {
+    public RegisterAdvancementEvent(ImmutableMap.Builder<net.minecraft.resources.Identifier, AdvancementHolder> map, HolderLookup.Provider registries) {
         this.map = map;
         this.registries = registries;
     }
 
     @SuppressWarnings("removal")
-    public void registerRecipeTrigger(ResourceLocation advancementIdent, ResourceLocation target, Fuzzy... trigger) {
+    public void registerRecipeTrigger(net.minecraft.resources.Identifier advancementIdent, net.minecraft.resources.Identifier target, Fuzzy... trigger) {
         Advancement.Builder builder = Advancement.Builder.advancement().parent(RECIPE_ROOT);
         List<String> stringList = new ArrayList<>();
 

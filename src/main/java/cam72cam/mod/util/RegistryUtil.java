@@ -29,12 +29,12 @@ public class RegistryUtil {
 
     public static HolderSet<Item> getRecipeItemTags(@Nonnull Fuzzy fuzzy) {
         if (!(CONTEXT instanceof ConditionContext con) || !CONTEXT.isTagLoaded(fuzzy.getTag())) return HolderSet.empty();
-        return (HolderSet<Item>) con.pendingTags.get(fuzzy.getTag().registry()).get((TagKey) fuzzy.getTag()).get();
+        return con.registries().get(fuzzy.getTag()).get();
     }
 
     public static List<ItemStack> resolveTagsRecipePhase(@Nonnull Fuzzy fuzzy) {
         if (CONTEXT == null || !CONTEXT.isTagLoaded(fuzzy.getTag())) return new ArrayList<>();
-        HolderSet.Named<Item> taggedItems = CONTEXT.registryAccess().lookupOrThrow(Registries.ITEM).get(
+        HolderSet.Named<Item> taggedItems = CONTEXT.registries().lookupOrThrow(Registries.ITEM).get(
                 fuzzy.getTag()).orElseThrow();
         return taggedItems.stream()
                       .filter(Objects::nonNull)

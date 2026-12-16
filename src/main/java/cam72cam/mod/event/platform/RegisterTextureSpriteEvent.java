@@ -2,7 +2,6 @@ package cam72cam.mod.event.platform;
 
 import net.minecraft.client.renderer.texture.atlas.SpriteSource;
 import net.minecraft.client.renderer.texture.atlas.sources.SingleFile;
-import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.Event;
 import net.neoforged.fml.event.IModBusEvent;
 
@@ -23,7 +22,7 @@ public class RegisterTextureSpriteEvent extends Event implements IModBusEvent {
 	 * Add custom sprite to <code>InventoryMenu.BLOCK_ATLAS</code>
 	 * @param location Your custom texture
 	 */
-	public void addSprite(ResourceLocation location) {
+	public void addSprite(net.minecraft.resources.Identifier location) {
 		this.addSprite(new SingleFile(location, Optional.empty()));
 	}
 

@@ -3,7 +3,6 @@ package cam72cam.mod.mixin.feat.sprite_total_size;
 import cam72cam.mod.mixin.accessor.ATextureAtlasSprite;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,7 +18,7 @@ public class MixinTextureAtlasSprite implements ATextureAtlasSprite {
     public int atlasHeight;
 
     @Inject(method = "<init>", at = @At("TAIL"))
-    private void init(ResourceLocation p_250211_, SpriteContents p_248526_, int totalX, int totalY, int startingX, int startingY, CallbackInfo ci) {
+    private void init(net.minecraft.resources.Identifier p_250211_, SpriteContents p_248526_, int totalX, int totalY, int startingX, int startingY, CallbackInfo ci) {
         this.atlasWidth = totalX;
         this.atlasHeight = totalY;
     }

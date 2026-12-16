@@ -5,15 +5,16 @@ import cam72cam.mod.gui.helpers.GUIHelpers;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.render.ShaderHelper;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.*;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.api.v0.IrisProgram;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.gui.render.state.GuiElementRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -23,9 +24,9 @@ import java.util.List;
 public class DirectDraw {
     private final List<VertexBuilder> verts = new ArrayList<>();
     private static final RenderPipeline COLOR = RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
-                                                              .withLocation(ResourceLocation.fromNamespaceAndPath(ModCore.MODID, "direct_color")).build();
+                                                              .withLocation(net.minecraft.resources.Identifier.fromNamespaceAndPath(ModCore.MODID, "direct_color")).build();
     private static final RenderPipeline TEXTURED = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
-                                                                 .withLocation(ResourceLocation.fromNamespaceAndPath(ModCore.MODID, "direct_textured")).build();
+                                                                 .withLocation(net.minecraft.resources.Identifier.fromNamespaceAndPath(ModCore.MODID, "direct_textured")).build();
 
     static {
         if (ShaderHelper.isIrisInstalled()) {
@@ -72,14 +73,17 @@ public class DirectDraw {
     }
 
     private void renderGui(RenderState state) {
-        GuiGraphics graphics = GUIHelpers.graphics;
+        GuiGraphicsExtractor graphics = GUIHelpers.graphics;
         if (verts.isEmpty() || graphics == null) {
             return;
         }
 
         boolean textured = state.texture != null && state.texture != Texture.NO_TEXTURE;
         RenderPipeline pipeline = textured ? RenderPipelines.GUI_TEXTURED : RenderPipelines.GUI;
-        TextureSetup textureSetup = textured ? TextureSetup.singleTexture(state.texture.getTexView()) : TextureSetup.noTexture();
+        TextureSetup textureSetup = textured
+                                    ? TextureSetup.singleTexture(state.texture.getTexView(),
+                                                                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))
+                                    : TextureSetup.noTexture();
 
         Matrix4f transform = state.model_view != null ? state.model_view.convertToMoj().transpose() : new Matrix4f();
 
@@ -172,12 +176,10 @@ public class DirectDraw {
             List<DirectDraw.VertexBuilder> verts,
             ScreenRectangle scissorArea
     ) implements GuiElementRenderState {
-
         @Override
-        public void buildVertices(VertexConsumer consumer, float layerZ) {
-            Matrix4f matrix = new Matrix4f(transform).translate(0, 0, layerZ);
+        public void buildVertices(VertexConsumer consumer) {
             for (DirectDraw.VertexBuilder vert : verts) {
-                vert.draw(matrix, consumer);
+                vert.draw(consumer);
             }
         }
 

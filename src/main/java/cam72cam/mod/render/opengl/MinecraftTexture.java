@@ -7,7 +7,6 @@ import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.SimpleTexture;
 import net.minecraft.client.renderer.texture.TextureContents;
 import net.minecraft.client.renderer.texture.TextureManager;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -56,17 +55,17 @@ public class MinecraftTexture implements Texture {
                             }
 
                             @Override
-                            public List<Resource> getResourceStack(ResourceLocation p_10730_) {
+                            public List<Resource> getResourceStack(net.minecraft.resources.Identifier p_10730_) {
                                 throw new RuntimeException("INVALID");
                             }
 
                             @Override
-                            public Map<ResourceLocation, Resource> listResources(String p_215563_, Predicate<ResourceLocation> p_215564_) {
+                            public Map<net.minecraft.resources.Identifier, Resource> listResources(String p_215563_, Predicate<net.minecraft.resources.Identifier> p_215564_) {
                                 throw new RuntimeException("INVALID");
                             }
 
                             @Override
-                            public Map<ResourceLocation, List<Resource>> listResourceStacks(String p_215565_, Predicate<ResourceLocation> p_215566_) {
+                            public Map<net.minecraft.resources.Identifier, List<Resource>> listResourceStacks(String p_215565_, Predicate<net.minecraft.resources.Identifier> p_215566_) {
                                 throw new RuntimeException("INVALID");
                             }
 
@@ -76,7 +75,7 @@ public class MinecraftTexture implements Texture {
                             }
 
                             @Override
-                            public Optional<Resource> getResource(ResourceLocation resourceLocationIn) {
+                            public Optional<Resource> getResource(net.minecraft.resources.Identifier identifier) {
                                 return Optional.of(new Resource(null, MinecraftTexture.this.id::getResourceStream));
                             }
                         }, this.resourceId());
