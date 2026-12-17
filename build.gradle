@@ -28,7 +28,7 @@ repositories {
     }
 }
 
-String umcVersion = "1.3.2"
+String umcVersion = "1.4.0"
 if (!"release".equalsIgnoreCase(System.getProperty("target"))) {
     try {
         umcVersion += "-" + 'git rev-parse --verify --short=7 HEAD'.execute().text.trim()
@@ -64,6 +64,9 @@ repositories {
         url 'https://maven.cleanroommc.com'
     }
 }
+repositories {
+    maven { url = "https://teamopenindustry.cc/maven" }
+}
 
 dependencies {
     compileOnly 'org.jetbrains:annotations:26.1.0'
@@ -75,6 +78,13 @@ dependencies {
     annotationProcessor 'org.ow2.asm:asm-debug-all:5.2'
     annotationProcessor 'com.google.guava:guava:32.1.2-jre'
     annotationProcessor 'com.google.code.gson:gson:2.8.9'
+
+    //New model
+    compile files('D:\\JavaStudy\\ImmersiveRailroading\\build\\libs\\ImmersiveRailroading-1.12.2-forge-1.11.0-3495dc8.jar')
+//    legacy model
+//    compile files('D:\\JavaStudy\\ImmersiveRailroading\\build\\libs\\ImmersiveRailroading-1.12.2-forge-1.11.0-4d4f5cd.jar')
+    compile 'trackapi:TrackAPI:1.12.2-forge-1.3'
+    compile 'curse.maven:spark-361579:3542217'
 
     compile ('zone.rong:mixinbooter:10.7') {
         transitive = false
