@@ -20,7 +20,9 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.apache.commons.lang3.tuple.Pair;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -101,7 +103,12 @@ public class EntityRegistry {
             if (w.isClientSide) {
                 // Cleanup client side since mc does not call setDead client side...
                 // See ClientEvents registration for related crap
-                for (net.minecraft.entity.Entity entity : ((ClientWorld) w).entitiesForRendering()) {
+                Iterable<net.minecraft.entity.Entity> iter = ((ClientWorld) w).entitiesForRendering();
+                // To avoid CME on altering backing collections
+                List<net.minecraft.entity.Entity> snapshot = new ArrayList<>();
+                iter.forEach(snapshot::add);
+
+                for (net.minecraft.entity.Entity entity : snapshot) {
                     if (entity instanceof ModdedEntity) {
                         entity.remove();
                     }

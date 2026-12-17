@@ -244,10 +244,10 @@ public class RenderContext {
                 int scaleFactor = (int) Minecraft.getInstance().getWindow().getGuiScale();
                 int screenHeight = GUIHelpers.getScreenHeight() * scaleFactor;
 
-                int x = (int) state.scissor_range.getMinX() * scaleFactor;
-                int y = (int) state.scissor_range.getMinY() * scaleFactor;
-                int width = (int) state.scissor_range.getWidth() * scaleFactor;
-                int height = (int) state.scissor_range.getHeight() * scaleFactor;
+                int x = (int) (state.scissor_range.getMinX() * scaleFactor);
+                int y = (int) (state.scissor_range.getMinY() * scaleFactor);
+                int width = (int) (state.scissor_range.getWidth() * scaleFactor);
+                int height = (int) (state.scissor_range.getHeight() * scaleFactor);
 
                 if (fourIntBuffer == null) {
                     //16 ints in case it overflows...
