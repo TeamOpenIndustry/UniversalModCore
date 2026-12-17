@@ -3,8 +3,6 @@ package cam72cam.mod.model.common.format;
 import cam72cam.mod.model.common.material.Material;
 import cam72cam.mod.model.common.mesh.IModelBuilder;
 import cam72cam.mod.model.common.util.MalformedModelException;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
-import it.unimi.dsi.fastutil.ints.IntList;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -83,7 +81,7 @@ public class MQOParser {
 
         List<Material> materials = new ArrayList<>();
         Material fallbackMaterial = new Material(builder, "undefined");
-        IntList vertexMap = new IntArrayList();
+        List<Integer> vertexMap = new ArrayList<>();
         int[] mirrorMasks = MIRROR_MASKS[0];
         float scaleX = 1, scaleY = 1, scaleZ = 1;
         float transX = 0, transY = 0, transZ = 0;
@@ -194,7 +192,7 @@ public class MQOParser {
                     for (int i = 0; i < vertices.length; i++) {
                         int vi = reverse ? vertices.length - 1 - i : i;
                         int local = Integer.parseInt(vertices[vi]);
-                        face.addVert(vertexMap.getInt(local * masks.length + copy), uvIndices[vi], -1, colorIndices[vi]);
+                        face.addVert(vertexMap.get(local * masks.length + copy), uvIndices[vi], -1, colorIndices[vi]);
                     }
                     face.end();
                 }
