@@ -24,6 +24,7 @@ import org.apache.commons.lang3.tuple.Pair;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -102,19 +103,14 @@ public class EntityRegistry {
                 // Cleanup client side since mc does not call setDead client side...
                 // See ClientEvents registration for related crap
                 Iterable<net.minecraft.world.entity.Entity> iter = ((ClientLevel) w).entitiesForRendering();
-                if (iter instanceof Collection<net.minecraft.world.entity.Entity> e) {
-                    iter = new ArrayList<>(e);
-                }
-                try {
-                    for (net.minecraft.world.entity.Entity entity : iter) {
-                        if (entity instanceof ModdedEntity) {
-                            entity.remove(net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
-                        }
+                // To avoid CME on altering backing collections
+                List<net.minecraft.world.entity.Entity> snapshot = new ArrayList<>();
+                iter.forEach(snapshot::add);
+
+                for (net.minecraft.world.entity.Entity entity : iter) {
+                    if (entity instanceof ModdedEntity) {
+                        entity.remove(net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
                     }
-                } catch (ArrayIndexOutOfBoundsException e) {
-                    // We can't know if the copy succeed, and this is a predictable cause of failure which isn't fatal
-                    // Catch it
-                    ModCore.warn("Entity data modified on client, can't continue processing entity removal for UMC!");
                 }
             }
         });

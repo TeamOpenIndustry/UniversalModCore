@@ -36,15 +36,6 @@ public class DirectDraw {
     }
 
     public void draw(RenderState state) {
-        //Add missing state
-        if (state.color != null) {
-            for (VertexBuilder vert : verts) {
-                if (vert.r == null) {
-                    vert.color(state.color[0], state.color[1], state.color[2], state.color[3]);
-                }
-            }
-        }
-
         if (state.getStage() == RenderContext.Stage.GUI) {
             renderGui(state);
             return;
@@ -56,7 +47,7 @@ public class DirectDraw {
             BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, pipeline.getVertexFormat());
 
             for (VertexBuilder vert : verts) {
-                vert.draw(builder);
+                vert.draw(builder, state);
             }
 
             MeshData data = builder.build();
@@ -84,7 +75,7 @@ public class DirectDraw {
         Matrix4f transform = state.model_view != null ? state.model_view.convertToMoj().transpose() : new Matrix4f();
 
         ScreenRectangle scissor = graphics.peekScissorStack();
-        graphics.submitGuiElementRenderState(new GuiMeshElement(pipeline, textureSetup, transform, new ArrayList<>(verts), scissor));
+        graphics.submitGuiElementRenderState(new GuiMeshElement(pipeline, textureSetup, transform, new ArrayList<>(verts), scissor, state.clone()));
     }
 
     public VertexBuilder vertex(double x, double y, double z) {
@@ -138,13 +129,13 @@ public class DirectDraw {
             return this;
         }
 
-        public void draw(Matrix4f matrix4f, VertexConsumer builder) {
-            drawRem(builder.addVertex(matrix4f, x, y, z));
+        public void draw(Matrix4f matrix4f, VertexConsumer builder, RenderState state) {
+            drawRem(builder.addVertex(matrix4f, x, y, z), state);
         }
-        public void draw(VertexConsumer builder) {
-            drawRem(builder.addVertex(x, y, z));
+        public void draw(VertexConsumer builder, RenderState state) {
+            drawRem(builder.addVertex(x, y, z), state);
         }
-        private void drawRem(VertexConsumer part) {
+        private void drawRem(VertexConsumer part, RenderState state) {
             if (u != null) {
                 part = part.setUv(u, v);
             } else {
@@ -152,6 +143,8 @@ public class DirectDraw {
             }
             if (r != null) {
                 part = part.setColor(r, g, b, a);
+            } else if (state.color != null) {
+                part = part.setColor(state.color[0], state.color[1], state.color[2], state.color[3]);
             } else {
                 part = part.setColor(255, 255, 255, 255);
             }
@@ -170,14 +163,15 @@ public class DirectDraw {
             TextureSetup textureSetup,
             Matrix4f transform,
             List<DirectDraw.VertexBuilder> verts,
-            ScreenRectangle scissorArea
+            ScreenRectangle scissorArea,
+            RenderState state
     ) implements GuiElementRenderState {
 
         @Override
         public void buildVertices(VertexConsumer consumer, float layerZ) {
             Matrix4f matrix = new Matrix4f(transform).translate(0, 0, layerZ);
             for (DirectDraw.VertexBuilder vert : verts) {
-                vert.draw(matrix, consumer);
+                vert.draw(matrix, consumer, state);
             }
         }
 
