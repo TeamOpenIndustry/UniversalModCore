@@ -237,10 +237,10 @@ public class RenderContext {
                 int scaleFactor = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight).getScaleFactor();
                 int screenHeight = GUIHelpers.getScreenHeight() * scaleFactor;
 
-                int x = (int) state.scissor_range.getMinX() * scaleFactor;
-                int y = (int) state.scissor_range.getMinY() * scaleFactor;
-                int width = (int) state.scissor_range.getWidth() * scaleFactor;
-                int height = (int) state.scissor_range.getHeight() * scaleFactor;
+                int x = (int) (state.scissor_range.getMinX() * scaleFactor);
+                int y = (int) (state.scissor_range.getMinY() * scaleFactor);
+                int width = (int) (state.scissor_range.getWidth() * scaleFactor);
+                int height = (int) (state.scissor_range.getHeight() * scaleFactor);
 
                 if (fourIntBuffer == null) {
                     fourIntBuffer = GLAllocation.createDirectIntBuffer(16);
