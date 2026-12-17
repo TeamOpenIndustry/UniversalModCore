@@ -21,19 +21,10 @@ public class DirectDraw {
             //As IR doesn't use normal() at all I think we could change here to meet 1.19 need
             RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
 
-            //Add missing state
-            if (state.color != null) {
-                for (VertexBuilder vert : verts) {
-                    if (vert.r == null) {
-                        vert.color(state.color[0], state.color[1], state.color[2], state.color[3]);
-                    }
-                }
-            }
-
             try (With ctx = RenderContext.apply(state)) {
 //            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL);
                 for (VertexBuilder vert : verts) {
-                    vert.draw(builder);
+                    vert.draw(builder, state);
                 }
 
                 MeshData data = builder.build();
@@ -101,7 +92,7 @@ public class DirectDraw {
             return this;
         }
 
-        private void draw(BufferBuilder builder) {
+        private void draw(BufferBuilder builder, RenderState state) {
             VertexConsumer part = builder.addVertex(x, y, z);
             if (u != null) {
                 part = part.setUv(u, v);
@@ -110,6 +101,8 @@ public class DirectDraw {
             }
             if (r != null) {
                 part = part.setColor(r, g, b, a);
+            } else if (state.color != null) {
+                part = part.setColor(state.color[0], state.color[1], state.color[2], state.color[3]);
             } else {
                 part = part.setColor(1, 1, 1, 1);
             }
