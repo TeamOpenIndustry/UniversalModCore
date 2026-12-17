@@ -28,6 +28,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageScaling;
 import net.minecraft.world.damagesource.DamageSource;
@@ -65,6 +66,7 @@ public class World {
     /* Static access to loaded worlds */
     private static final Map<String, World> clientWorlds = new HashMap<>();
     private static final Map<String, World> serverWorlds = new HashMap<>();
+    private static final Map<ResourceLocation, String> keyCache = new HashMap<>();
     private static final Queue<Consumer<World>> onTicks = new ConcurrentLinkedDeque<>();
 
     /** Internal, do not use */
@@ -94,7 +96,7 @@ public class World {
     }
     /** Helper function to get a world in it's respective map */
     private static World getWorld(Level world){
-        return getWorldMap(world).get(world.dimension().location().toString());
+        return getWorldMap(world).get(id(world));
     }
 
     /** Load world hander, sets up maps and internal handlers */
@@ -122,7 +124,7 @@ public class World {
 
         CommonEvents.World.LOAD.subscribe(World::loadWorld);
 
-        CommonEvents.World.UNLOAD.subscribe(world -> getWorldMap(world).remove(world.dimension().location().toString()));
+        CommonEvents.World.UNLOAD.subscribe(world -> getWorldMap(world).remove(id(world)));
 
         CommonEvents.World.TICK.subscribe(world -> onTicks.forEach(fn -> fn.accept(get(world))));
 
@@ -200,7 +202,11 @@ public class World {
 
     /** World's internal ID, Not recommended for general use. */
     public String getId() {
-        return internal.dimension().location().toString();
+        return id(internal);
+    }
+
+    private static String id(Level world) {
+        return keyCache.computeIfAbsent(world.dimension().location(), ResourceLocation::toString);
     }
 
     /* Event Methods */
