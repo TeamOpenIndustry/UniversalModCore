@@ -3,6 +3,7 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
         maven {url = "https://plugins.gradle.org/"}
+        maven { url = uri("https://maven.foojay.io/repository/foojay-public/") }
     }
 }
 
