@@ -108,6 +108,7 @@ public class World {
         CommonEvents.World.UNLOAD.subscribe(world -> {
             World removed = getWorldMap(world).remove(world.provider.getDimension());
             if (removed != null) {
+                if (removed.isServer) EntityPool.unload(removed);
                 removed.entityByID.clear();
                 removed.entityByUUID.clear();
                 removed.entitiesByClass.clear();
@@ -271,7 +272,7 @@ public class World {
     public <T extends Entity> T getEntity(UUID id, Class<T> type) {
         Entity ent = entityByUUID.get(id);
         if (ent == null) {
-            CustomEntity offline = EntityPool.lookupOfflineEntity(id);
+            CustomEntity offline = EntityPool.lookupOfflineEntity(this, id);
             if (offline != null) ent = offline;
         }
         if (ent == null) return null;

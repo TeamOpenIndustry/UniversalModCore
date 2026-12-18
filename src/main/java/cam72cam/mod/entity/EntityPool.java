@@ -64,7 +64,20 @@ public class EntityPool {
         }
     }
 
-    // Provides a unified interface for entity lookup, replacing the previous offlineEntityLookup in UMC World
+    public static void unload(World world) {
+        INSTANCES.remove(world);
+    }
+
+    // Never resolve a client packet against the integrated server or a previous session.
+    public static CustomEntity lookupOfflineEntity(World world, UUID uuid) {
+        if (!world.isServer || policy == null || !policy.isEnabled()) return null;
+        EntityPool pool = INSTANCES.get(world);
+        ModdedEntity entity = pool == null ? null : pool.all.get(uuid);
+        return entity == null || entity.isDead ? null : entity.getSelf();
+    }
+
+    /** @deprecated Use the world-scoped lookup. Retained for binary compatibility. */
+    @Deprecated
     public static CustomEntity lookupOfflineEntity(UUID uuid) {
         if (policy == null || !policy.isEnabled()) return null;
         for (EntityPool pool : INSTANCES.values()) {
@@ -146,7 +159,9 @@ public class EntityPool {
 
     private void checkProximity() {
         List<Player> players = world.getEntities(Player.class);
+        if (!Config.DebugEntityPool || players.isEmpty()) visibilityGaps.clear();
         if (players.isEmpty()) return;
+        if (Config.DebugEntityPool) visibilityGaps.values().forEach(gap -> gap.seen = false);
 
         for (ModdedEntity e : all.values()) {
             if (e.isDead) continue;
@@ -163,10 +178,20 @@ public class EntityPool {
                 if (distSq < policy.getSpawnDistanceSq()) spawn(e);
             }
         }
+        if (Config.DebugEntityPool) visibilityGaps.values().removeIf(gap -> !gap.seen);
     }
 
     // Diagnostic only: never request chunks or change tracker membership here.
     private final Map<UUID, Long> nextReport = new HashMap<>();
+
+    private static final class VisibilityGap {
+        long since;
+        boolean watching;
+        boolean seen;
+    }
+
+    // Entity IDs are unique within a world; a new player or vehicle starts a fresh sample.
+    private final Map<Long, VisibilityGap> visibilityGaps = new HashMap<>();
 
     private void inspectVisibility(ModdedEntity e, List<Player> players) {
         if (!(world.internal instanceof WorldServer)) return;
@@ -188,9 +213,24 @@ public class EntityPool {
             boolean tracking = server.getEntityTracker().getTrackingPlayers(e).contains(p);
             boolean nearby = Math.max(Math.abs(p.posX - e.posX), Math.abs(p.posZ - e.posZ)) <= range;
             if (!mismatch && (tracking || !nearby)) continue;
+            long duration = 0;
+            if (!mismatch) {
+                long key = ((long) e.getEntityId() << 32) | (p.getEntityId() & 0xffffffffL);
+                VisibilityGap gap = visibilityGaps.get(key);
+                if (gap == null || gap.watching != watching) {
+                    gap = new VisibilityGap();
+                    gap.since = now;
+                    gap.watching = watching;
+                    visibilityGaps.put(key, gap);
+                }
+                gap.seen = true;
+                duration = now - gap.since;
+                if (duration < 40) continue;
+            }
             String reason = mismatch ? "world-mismatch" : watching ? "not-tracked" : "not-watched";
-            ModCore.info("[EntityPool] %s dim=%d tick=%d uuid=%s id=%d playerId=%d distance=%.1f chunk=%d,%d stored=%d,%d inChunk=%s inWorld=%s uuidMatch=%s idMatch=%s loaded=%s watching=%s tracking=%s",
-                    reason, world.getId(), now, id, e.getEntityId(), p.getEntityId(), Math.sqrt(distanceSq), x, z,
+            ModCore.info("[EntityPool] %s dim=%d tick=%d uuid=%s id=%d playerId=%d gapTicks=%d distance=%.1f axis=%.1f range=%d chunk=%d,%d stored=%d,%d inChunk=%s inWorld=%s uuidMatch=%s idMatch=%s loaded=%s watching=%s tracking=%s",
+                    reason, world.getId(), now, id, e.getEntityId(), p.getEntityId(), duration, Math.sqrt(distanceSq),
+                    Math.max(Math.abs(p.posX - e.posX), Math.abs(p.posZ - e.posZ)), range, x, z,
                     e.chunkCoordX, e.chunkCoordZ, e.isAddedToChunk(), e.isAddedToWorld(), registered,
                     server.getEntityByID(e.getEntityId()) == e, server.loadedEntityList.contains(e), watching, tracking);
             nextReport.put(id, now + 600);
@@ -265,6 +305,7 @@ public class EntityPool {
         }
         all.clear();
         nextReport.clear();
+        visibilityGaps.clear();
         activelyDespawning.clear();
     }
 
