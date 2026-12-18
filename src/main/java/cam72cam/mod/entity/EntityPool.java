@@ -192,13 +192,32 @@ public class EntityPool {
             }
         }
 
-        // Periodically scan distances
-        if (++tickCounter >= policy.getProximityInterval()) {
-            tickCounter = 0;
-            try {
+        // A fast approach can cross the wake margin between two full scans.
+        // Keep despawn and diagnostics on the configured cadence.
+        boolean fullScan = ++tickCounter >= policy.getProximityInterval();
+        if (fullScan) tickCounter = 0;
+        if (!fullScan && tickCounter % 4 != 0) return;
+        try {
+            if (fullScan) {
                 checkProximity();
-            } catch (Exception ex) {
-                ModCore.catching(ex, "checkProximity failed in world %d", world.getId());
+            } else {
+                wakeNearby();
+            }
+        } catch (Exception ex) {
+            ModCore.catching(ex, "checkProximity failed in world %d", world.getId());
+        }
+    }
+
+    private void wakeNearby() {
+        if (world.internal.playerEntities.isEmpty()) return;
+        double radiusSq = policy.getSpawnDistanceSq();
+        for (ModdedEntity e : all.values()) {
+            if (e.isDead || e.isAddedToChunk()) continue;
+            for (net.minecraft.entity.player.EntityPlayer player : world.internal.playerEntities) {
+                if (player.isDead || player.getDistanceSq(e) >= radiusSq) continue;
+                CustomEntity self = e.getSelf();
+                if (self == null || self.getPassengers().isEmpty()) spawn(e);
+                break;
             }
         }
     }

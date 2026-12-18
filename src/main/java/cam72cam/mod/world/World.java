@@ -197,9 +197,12 @@ public class World {
      * Wiring from WorldEventListener
      */
     void onEntityAdded(net.minecraft.entity.Entity entityIn) {
-        if (entityByID.containsKey(entityIn.getEntityId())) {
-            // Dupe
-            return;
+        Entity previous = entityByID.get(entityIn.getEntityId());
+        if (previous != null) {
+            if (previous.internal == entityIn) return;
+            // A re-tracked entity can arrive before the old client's removal callback.
+            // MC Entity.equals compares numeric IDs, not the two object instances.
+            forgetEntity(previous.internal);
         }
 
         Entity entity;
@@ -225,6 +228,22 @@ public class World {
         }
     }
 
+    private void forgetEntity(net.minecraft.entity.Entity entity) {
+        Entity current = entityByID.get(entity.getEntityId());
+        if (current != null && current.internal == entity) {
+            entityByID.remove(entity.getEntityId());
+            if (entityByUUID.get(entity.getUniqueID()) == current) {
+                entityByUUID.remove(entity.getUniqueID());
+            }
+            for (List<Entity> value : entitiesByClass.values()) {
+                value.removeIf(inner -> inner.internal == entity);
+            }
+        }
+        if (entity instanceof ModdedEntity) {
+            tracker.leave((ModdedEntity) entity);
+        }
+    }
+
     /**
      * Handle tracking entities that have been removed from the internal world.
      * Wiring from WorldEventListener
@@ -234,14 +253,7 @@ public class World {
             ModCore.warn("Somehow removed a null entity?");
             return;
         }
-        for (List<Entity> value : entitiesByClass.values()) {
-            value.removeIf(inner -> inner.getUUID().equals(entity.getUniqueID()));
-        }
-        entityByID.remove(entity.getEntityId());
-        entityByUUID.remove(entity.getUniqueID());
-        if (entity instanceof ModdedEntity){
-            tracker.leave((ModdedEntity) entity);
-        }
+        forgetEntity(entity);
 
         for (EntityLifecycleListener l : lifecycleListeners) {
             try { l.onEntityRemoved(entity); } catch (Exception e) { ModCore.catching(e); }
