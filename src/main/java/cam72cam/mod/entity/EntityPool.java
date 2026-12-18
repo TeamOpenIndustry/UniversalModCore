@@ -1,13 +1,16 @@
 package cam72cam.mod.entity;
 
+import cam72cam.mod.Config;
 import cam72cam.mod.ModCore;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.serialization.TagCompound;
 import cam72cam.mod.world.World;
 
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.world.WorldServer;
+
 import java.util.*;
-import java.util.stream.Collectors;
 
 public class EntityPool {
     private static final Map<World, EntityPool> INSTANCES = new HashMap<>();
@@ -115,6 +118,7 @@ public class EntityPool {
 
     private void remove(UUID uuid) {
         all.remove(uuid);
+        nextReport.remove(uuid);
     }
 
     private void tick() {
@@ -147,6 +151,7 @@ public class EntityPool {
         for (ModdedEntity e : all.values()) {
             if (e.isDead) continue;
 
+            if (Config.DebugEntityPool && e.isAddedToChunk()) inspectVisibility(e, players);
             CustomEntity self = e.getSelf();
             if (self != null && !self.getPassengers().isEmpty()) continue;
 
@@ -157,6 +162,39 @@ public class EntityPool {
             } else {
                 if (distSq < policy.getSpawnDistanceSq()) spawn(e);
             }
+        }
+    }
+
+    // Diagnostic only: never request chunks or change tracker membership here.
+    private final Map<UUID, Long> nextReport = new HashMap<>();
+
+    private void inspectVisibility(ModdedEntity e, List<Player> players) {
+        if (!(world.internal instanceof WorldServer)) return;
+        WorldServer server = (WorldServer) world.internal;
+        UUID id = e.getPersistentID();
+        long now = world.getTicks();
+        if (now < nextReport.getOrDefault(id, 0L)) return;
+        boolean registered = server.getEntityFromUuid(id) == e;
+        boolean mismatch = !registered || !e.isAddedToWorld() || server.getEntityByID(e.getEntityId()) != e;
+        int x = ((int) Math.floor(e.posX)) >> 4;
+        int z = ((int) Math.floor(e.posZ)) >> 4;
+        int range = server.getMinecraftServer().getPlayerList().getEntityViewDistance();
+        for (Player player : players) {
+            if (!(player.internal instanceof EntityPlayerMP)) continue;
+            EntityPlayerMP p = (EntityPlayerMP) player.internal;
+            double distanceSq = p.getDistanceSq(e);
+            if (distanceSq >= policy.getSpawnDistanceSq()) continue;
+            boolean watching = server.getPlayerChunkMap().isPlayerWatchingChunk(p, x, z);
+            boolean tracking = server.getEntityTracker().getTrackingPlayers(e).contains(p);
+            boolean nearby = Math.max(Math.abs(p.posX - e.posX), Math.abs(p.posZ - e.posZ)) <= range;
+            if (!mismatch && (tracking || !nearby)) continue;
+            String reason = mismatch ? "world-mismatch" : watching ? "not-tracked" : "not-watched";
+            ModCore.info("[EntityPool] %s dim=%d tick=%d uuid=%s id=%d playerId=%d distance=%.1f chunk=%d,%d stored=%d,%d inChunk=%s inWorld=%s uuidMatch=%s idMatch=%s loaded=%s watching=%s tracking=%s",
+                    reason, world.getId(), now, id, e.getEntityId(), p.getEntityId(), Math.sqrt(distanceSq), x, z,
+                    e.chunkCoordX, e.chunkCoordZ, e.isAddedToChunk(), e.isAddedToWorld(), registered,
+                    server.getEntityByID(e.getEntityId()) == e, server.loadedEntityList.contains(e), watching, tracking);
+            nextReport.put(id, now + 600);
+            return;
         }
     }
 
@@ -202,7 +240,16 @@ public class EntityPool {
         if (!e.isAddedToChunk()) {
             // Normal spawn: needs loading, but no forced lock
             ensureChunkLoaded(e, false);
-            world.internal.spawnEntity(e);
+            boolean spawned = world.internal.spawnEntity(e);
+            if (Config.DebugEntityPool && !spawned) {
+                UUID id = e.getPersistentID();
+                long now = world.getTicks();
+                if (now >= nextReport.getOrDefault(id, 0L)) {
+                    ModCore.info("[EntityPool] spawn-failed dim=%d tick=%d uuid=%s id=%d inChunk=%s inWorld=%s dead=%s",
+                            world.getId(), now, id, e.getEntityId(), e.isAddedToChunk(), e.isAddedToWorld(), e.isDead);
+                    nextReport.put(id, now + 600);
+                }
+            }
         }
     }
 
@@ -217,6 +264,7 @@ public class EntityPool {
             }
         }
         all.clear();
+        nextReport.clear();
         activelyDespawning.clear();
     }
 
