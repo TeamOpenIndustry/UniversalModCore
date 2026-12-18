@@ -9,6 +9,10 @@ import cam72cam.mod.world.World;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.world.WorldServer;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.world.ChunkDataEvent;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
 import java.util.*;
 
@@ -32,7 +36,13 @@ public class EntityPool {
                     EntityPool pool = get(w);
                     ModdedEntity current = pool.all.get(uuid);
 
-                    if (current == entity) return;
+                    if (current == entity) {
+                        // Re-entry reuses the pooled instance. Forge may skip its first tick at
+                        // the view boundary, so request chunk protection before that tick.
+                        ModdedEntity returning = (ModdedEntity) entity;
+                        if (returning.isAddedToChunk()) policy.onEntitySpawned(returning);
+                        return;
+                    }
                     if (current != null) {
                         // Duplicate wild entity found, kill it
                         entity.setDead();
@@ -60,8 +70,41 @@ public class EntityPool {
                 }
             });
 
+            MinecraftForge.EVENT_BUS.register(EntityPool.class);
             World.onTick(EntityPool::onWorldTick);
         }
+    }
+
+    // Forge has decoded these entities but Chunk.onLoad has not registered them yet.
+    // Waiting for onEntityAdded is too late: WorldServer can reject the pooled spawn
+    // or later clear its UUID mapping when the discarded copy is unloaded.
+    @SubscribeEvent
+    public static void filterChunkCopies(ChunkDataEvent.Load event) {
+        Chunk chunk = event.getChunk();
+        net.minecraft.world.World level = chunk.getWorld();
+        if (!(level instanceof WorldServer) || policy == null || !policy.isEnabled()) return;
+        EntityPool pool = INSTANCES.get(World.get(level.provider.getDimension(), false));
+        if (pool == null || pool.world.internal != level || pool.all.isEmpty()) return;
+
+        // Don't mutate ClassInheritanceMultiMap while iterating its live view.
+        List<ModdedEntity> copies = null;
+        for (net.minecraft.util.ClassInheritanceMultiMap<net.minecraft.entity.Entity> section : chunk.getEntityLists()) {
+            for (net.minecraft.entity.Entity raw : section) {
+                if (!(raw instanceof ModdedEntity)) continue;
+                ModdedEntity copy = (ModdedEntity) raw;
+                ModdedEntity current = pool.all.get(copy.getPersistentID());
+                if (current == null || current == copy || current.isDead || current.world != level) continue;
+                if (copy.getSelf() == null || current.getSelf() == null || copy.getSelf().getClass() != current.getSelf().getClass()) continue;
+                if (copy.isAddedToWorld() || copy.isRiding() || copy.isBeingRidden()) continue;
+                if (copies == null) copies = new ArrayList<>();
+                copies.add(copy);
+            }
+        }
+        if (copies == null) return;
+        for (ModdedEntity copy : copies) {
+            chunk.removeEntity(copy);
+        }
+        chunk.markDirty();
     }
 
     public static void unload(World world) {
