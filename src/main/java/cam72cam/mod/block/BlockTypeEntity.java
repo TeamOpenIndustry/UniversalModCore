@@ -46,6 +46,11 @@ public abstract class BlockTypeEntity extends BlockType {
     /** Supply your custom BlockEntity constructor here */
     protected abstract BlockEntity constructBlockEntity();
 
+    /** Whether a tickable block entity needs to tick on the client. */
+    protected boolean ticksOnClient() {
+        return true;
+    }
+
     @Override
     public final boolean isRedstoneProvider() {
         return isRedstoneProvider;
@@ -165,6 +170,10 @@ public abstract class BlockTypeEntity extends BlockType {
 
         @Override
         public final net.minecraft.tileentity.TileEntity createTileEntity(net.minecraft.world.World world, IBlockState state) {
+            if (world != null && world.isRemote && !ticksOnClient()) {
+                // Minecraft adds every ITickable tile to the world's tick list.
+                return new TileEntity(id);
+            }
             return constructBlockEntity().supplier(id);
         }
 
