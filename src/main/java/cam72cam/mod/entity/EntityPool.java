@@ -103,6 +103,9 @@ public class EntityPool {
         if (copies == null) return;
         for (ModdedEntity copy : copies) {
             chunk.removeEntity(copy);
+            copy.setAddedToChunk(false);
+            // EnteringChunk can fire during NBT decoding, before the world join.
+            pool.world.tracker.leave(copy);
         }
         chunk.markDirty();
     }
