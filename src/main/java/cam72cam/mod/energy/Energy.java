@@ -1,5 +1,6 @@
 package cam72cam.mod.energy;
 
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.TagField;
 
 import java.util.ArrayList;
@@ -31,9 +32,9 @@ public class Energy implements IEnergy {
     }
 
     @Override
-    public int receive(int maxReceive, boolean simulate) {
+    public int receive(int maxReceive, TransferContext context) {
         int delta = Math.min(maxReceive, max - stored);
-        if (!simulate && delta != 0) {
+        if (!context.simulate && delta != 0) {
             this.stored += delta;
             onChanged.forEach(Runnable::run);
         }
@@ -41,9 +42,9 @@ public class Energy implements IEnergy {
     }
 
     @Override
-    public int extract(int maxExtract, boolean simulate) {
+    public int extract(int maxExtract, TransferContext context) {
         int delta = Math.min(maxExtract, stored);
-        if (!simulate && delta != 0) {
+        if (!context.simulate && delta != 0) {
             this.stored -= delta;
             onChanged.forEach(Runnable::run);
         }
