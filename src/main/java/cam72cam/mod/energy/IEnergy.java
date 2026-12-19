@@ -7,13 +7,13 @@ public interface IEnergy {
     static IEnergy from(IEnergyStorage internal) {
         return new IEnergy() {
             @Override
-            public int receive(int maxReceive, TransferContext context) {
-                return internal.receiveEnergy(maxReceive, context.simulate);
+            public int receive(int desired, TransferContext context) {
+                return internal.receiveEnergy(desired, context.simulate);
             }
 
             @Override
-            public int extract(int maxExtract, TransferContext context) {
-                return internal.extractEnergy(maxExtract, context.simulate);
+            public int extract(int desired, TransferContext context) {
+                return internal.extractEnergy(desired, context.simulate);
             }
 
             @Override
@@ -29,28 +29,30 @@ public interface IEnergy {
     }
 
     /**
-     * Receive energy from some source
-     * @param maxReceive Max amount that can be received
-     * @param context Whether to actually apply the change or not
-     * @return the actual amount accepted
+     * Receive energy from other sources
+     * @param desired Desired amount of energy that should be received
+     * @param context Whether to actually perform the change or not
+     * @return The maximum amount of energy that can be, or the actual amount of energy that has been received
      */
-    int receive(int maxReceive, TransferContext context);
+    int receive(int desired, TransferContext context);
 
     /**
      * Extract energy from this source
-     * @param maxExtract Max amount that can be extracted
-     * @param context Whether to actually apply the change or not
-     * @return the actual amount extracted
+     * @param desired Desired amount of energy that should be extracted
+     * @param context Whether to actually perform the change or not
+     * @return The maximum amount of energy that can be, or the actual amount of energy that has been extracted
      */
-    int extract(int maxExtract, TransferContext context);
+    int extract(int desired, TransferContext context);
 
     /**
-     * @return Current amount of energy stored
+     * Get the amount of energy stored within
+     * @return Current amount of energy stored inside the storage
      */
     int getCurrent();
 
     /**
-     * @return Max amount of energy that could be stored
+     * Get the maximum amount of energy that can be held
+     * @return Maximum amount of energy that can be stored inside the storage
      */
     int getMax();
 }

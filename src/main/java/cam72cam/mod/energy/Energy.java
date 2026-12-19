@@ -32,8 +32,8 @@ public class Energy implements IEnergy {
     }
 
     @Override
-    public int receive(int maxReceive, TransferContext context) {
-        int delta = Math.min(maxReceive, max - stored);
+    public int receive(int desired, TransferContext context) {
+        int delta = Math.min(desired, max - stored);
         if (!context.simulate && delta != 0) {
             this.stored += delta;
             onChanged.forEach(Runnable::run);
@@ -42,8 +42,8 @@ public class Energy implements IEnergy {
     }
 
     @Override
-    public int extract(int maxExtract, TransferContext context) {
-        int delta = Math.min(maxExtract, stored);
+    public int extract(int desired, TransferContext context) {
+        int delta = Math.min(desired, stored);
         if (!context.simulate && delta != 0) {
             this.stored -= delta;
             onChanged.forEach(Runnable::run);

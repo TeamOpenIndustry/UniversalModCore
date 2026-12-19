@@ -83,8 +83,8 @@ public class ItemStackHandler implements IInventory {
     }
 
     @Override
-    public ItemStack insert(int slot, ItemStack stack, TransferContext context) {
-        return new ItemStack(internal.insertItem(slot, stack.internal, context.simulate));
+    public ItemStack insert(int slot, ItemStack source, TransferContext context) {
+        return new ItemStack(internal.insertItem(slot, source.internal, context.simulate));
     }
 
     /** Don't call this method unless you know what you're doing! */
