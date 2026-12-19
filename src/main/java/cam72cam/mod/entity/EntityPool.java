@@ -34,6 +34,7 @@ public class EntityPool {
                 if (!(entity instanceof ModdedEntity me)) return;
                 World w = World.get(me.level());
                 if (w == null || !w.isServer || policy == null || !policy.isEnabled()) return;
+                if (!policy.shouldPool(me.getSelf())) return;
 
                 EntityPool pool = get(w);
                 UUID uuid = me.getUUID();
@@ -92,10 +93,14 @@ public class EntityPool {
                 ModdedEntity current = pool.all.get(uuid);
                 if (current != me) return;
 
-                if (me.isRemoved()) {
+                // Tracking can stop while the section still owns this UUID. Do not
+                // mutate the section from inside its tracking callback.
+                if (me.isRemoved() && me.getRemovalReason() != Entity.RemovalReason.UNLOADED_TO_CHUNK) {
                     pool.all.remove(uuid);
+                    pool.retryAfter.remove(uuid);
                 } else {
                     me.setAddedToChunk(false);
+                    pool.trackingLost.add(me);
                 }
             }
         });
@@ -103,6 +108,19 @@ public class EntityPool {
         World.onTick(EntityPool::onWorldTick);
     }
 
+    public static void unload(World world) {
+        INSTANCES.remove(world);
+    }
+
+    public static CustomEntity lookupOfflineEntity(World world, UUID uuid) {
+        if (!world.isServer || policy == null || !policy.isEnabled()) return null;
+        EntityPool pool = INSTANCES.get(world);
+        ModdedEntity e = pool == null ? null : pool.all.get(uuid);
+        return e == null || e.isRemoved() ? null : e.getSelf();
+    }
+
+    /** @deprecated Use the world-scoped overload. Kept for binary compatibility. */
+    @Deprecated
     public static CustomEntity lookupOfflineEntity(UUID uuid) {
         if (policy == null || !policy.isEnabled()) return null;
         for (EntityPool pool : INSTANCES.values()) {
@@ -122,7 +140,16 @@ public class EntityPool {
     private final World world;
     private final Map<UUID, ModdedEntity> all = new HashMap<>();
     private final Set<UUID> activelyDespawning = new HashSet<>();
+    private final Set<ModdedEntity> trackingLost = Collections.newSetFromMap(new IdentityHashMap<>());
+    private static final int WAKE_INTERVAL = 4;
     private int tickCounter = 0;
+    private final Set<ModdedEntity> pendingJoins = Collections.newSetFromMap(new IdentityHashMap<>());
+
+    // NeoForge posts the join event before it checks UUID uniqueness.
+    public static boolean isPendingJoin(World world, ModdedEntity entity) {
+        EntityPool pool = INSTANCES.get(world);
+        return pool != null && pool.pendingJoins.contains(entity);
+    }
 
     private EntityPool(World world) {
         this.world = world;
@@ -133,11 +160,43 @@ public class EntityPool {
         EntityPool pool = INSTANCES.get(w);
         if (pool == null) return;
 
+        pool.resolveTrackingLoss();
         if (!policy.isEnabled()) {
             pool.flushAndDisable();
             return;
         }
         pool.tick();
+    }
+
+    private void resolveTrackingLoss() {
+        if (trackingLost.isEmpty()) return;
+        for (ModdedEntity e : new ArrayList<>(trackingLost)) {
+            trackingLost.remove(e);
+            UUID uuid = e.getUUID();
+            if (all.get(uuid) != e || e.isAddedToChunk()) continue;
+            if (e.isRemoved() && e.getRemovalReason() != Entity.RemovalReason.UNLOADED_TO_CHUNK) {
+                all.remove(uuid);
+                retryAfter.remove(uuid);
+                continue;
+            }
+            if (!(e.level() instanceof ServerLevel sl)) continue;
+            if (sl.getEntity(uuid) == e) {
+                restoreTracking(e);
+            } else if (!e.isRemoved() && e.getPassengerCount() > 0) {
+                world.keepLoaded(e.getSelf().getBlockPosition());
+                trackingLost.add(e);
+            } else {
+                // Detach before offlineTick can move a still-registered shell.
+                despawn(e);
+            }
+        }
+    }
+
+    private void restoreTracking(ModdedEntity e) {
+        e.setAddedToChunk(true);
+        retryAfter.remove(e.getUUID());
+        world.onEntityAdded(e);
+        notifySpawned(e);
     }
 
     private void tick() {
@@ -152,35 +211,33 @@ public class EntityPool {
             }
         }
 
-        if (++tickCounter >= policy.getProximityInterval()) {
-            tickCounter = 0;
-            try {
-                checkProximity();
-            } catch (Exception ex) {
-                ModCore.catching(ex, "checkProximity failed in world %s", world.getId());
-            }
+        // Only wake offline stock between full scans. Despawn stays on the IR cadence.
+        boolean fullScan = ++tickCounter >= policy.getProximityInterval();
+        if (fullScan) tickCounter = 0;
+        if (!fullScan && tickCounter % WAKE_INTERVAL != 0) return;
+        try {
+            checkProximity(fullScan);
+        } catch (Exception ex) {
+            ModCore.catching(ex, "checkProximity failed in world %s", world.getId());
         }
     }
 
-    private void checkProximity() {
+    private void checkProximity(boolean fullScan) {
         List<Player> players = world.getEntities(Player.class);
         if (players.isEmpty()) return;
-
         double spawnSq = policy.getSpawnDistanceSq();
         double despawnSq = policy.getDespawnDistanceSq();
 
-        for (ModdedEntity e : all.values()) {
-            if (e.isRemoved()) continue;
+        // Loading a chunk can synchronously register additional vehicles.
+        for (ModdedEntity e : new ArrayList<>(all.values())) {
+            if (e.isRemoved() || (!fullScan && e.isAddedToChunk())) continue;
+            double distSq = nearestPlayerDistSq(players, new Vec3d(e.position()));
+            if (e.isAddedToChunk() ? distSq <= despawnSq : distSq >= spawnSq) continue;
+            if (all.get(e.getUUID()) != e) continue;
             CustomEntity self = e.getSelf();
             if (self != null && !self.getPassengers().isEmpty()) continue;
-
-            double distSq = nearestPlayerDistSq(players, new Vec3d(e.position()));
-
-            if (e.isAddedToChunk()) {
-                if (distSq > despawnSq) despawn(e);
-            } else {
-                if (distSq < spawnSq) spawn(e);
-            }
+            if (e.isAddedToChunk()) despawn(e);
+            else spawn(e);
         }
     }
 
@@ -200,8 +257,7 @@ public class EntityPool {
      * 关键：新孤儿从未进入过世界，1.21 状态机对它无任何记录。
      */
     private void despawn(ModdedEntity real) {
-        if (!real.isAddedToChunk()) return;
-        if (!(real.level() instanceof ServerLevel sl)) return;
+        if (!(real.level() instanceof ServerLevel)) return;
 
         UUID uuid = real.getUUID();
         activelyDespawning.add(uuid);
@@ -214,7 +270,6 @@ public class EntityPool {
             CustomEntity self = real.getSelf();
             if (self == null) {
                 ModCore.warn("[POOL] despawn %s: self is null", uuid);
-                real.setAddedToChunk(false);
                 return;
             }
 
@@ -223,25 +278,12 @@ public class EntityPool {
                 data = real.serializeToTagCompound();
             } catch (Exception ex) {
                 ModCore.catching(ex, "despawn %s: serialize failed", uuid);
-                real.setAddedToChunk(false);
                 return;
             }
 
-            // 从区块移除（会触发 onTrackingEnd、清 sectionStorage）
-            sl.getChunkSource().removeEntity(real);
-
-            // 强制清理 UUID 注册层。Set.remove 是幂等的，即使不在也不会出问题。
-            boolean knownRemoved = sl.entityManager.knownUuids.remove(uuid);
-
-            // 兜底清理 EntityLookup（幂等，EntityLookup.remove 按 UUID + ID 双删除）
-            sl.entityManager.visibleEntityStorage.remove(real);
-
-            if (!knownRemoved) {
-                // removeEntity 已经清过了，正常路径
-                ModCore.info("[POOL] despawn %s: knownUuids already clean", uuid);
-            }
-
-            real.discard();
+            // The vanilla removal callback owns section, tracker and UUID cleanup.
+            // A hidden entity has already stopped tracking; never remove it twice.
+            if (!real.isRemoved()) real.discard();
 
             EntityType type = real.getType();
             ModdedEntity orphan = new ModdedEntity(type, real.level(), self);
@@ -249,7 +291,7 @@ public class EntityPool {
             orphan.setAddedToChunk(false);
 
             all.put(uuid, orphan);
-            spawnFailures.remove(uuid);
+            retryAfter.remove(uuid);
         } catch (Exception ex) {
             ModCore.catching(ex, "despawn failed for %s", uuid);
         } finally {
@@ -257,100 +299,84 @@ public class EntityPool {
         }
     }
 
-    /**
-     * 车进入视野：销毁孤儿 ModdedEntity，用它的完整 NBT 重建一个全新的真实 ModdedEntity，
-     * 然后 addFreshEntity。新对象从未被 1.21 状态机见过，必然走完整首次注册。
-     */
-    private final Map<UUID, Integer> spawnFailures = new HashMap<>();
-    private static final int MAX_SPAWN_FAILURES = 10;
+    // Bound repeat attempts without permanently blacklisting a vehicle.
+    private final Map<UUID, Long> retryAfter = new HashMap<>();
 
     private void spawn(ModdedEntity orphan) {
-        if (orphan.isAddedToChunk()) return;
+        if (orphan.isAddedToChunk() || orphan.isRemoved()) return;
         if (!(orphan.level() instanceof ServerLevel sl)) return;
-
         UUID uuid = orphan.getUUID();
-
-        int failures = spawnFailures.getOrDefault(uuid, 0);
-        if (failures >= MAX_SPAWN_FAILURES) {
-            return;
-        }
-
+        if (all.get(uuid) != orphan || sl.getGameTime() < retryAfter.getOrDefault(uuid, Long.MIN_VALUE)) return;
         CustomEntity self = orphan.getSelf();
-        if (self == null) {
-            ModCore.warn("[POOL] spawn %s: self is null", uuid);
+        if (self == null) return;
+
+        // A FULL terrain chunk need not be ready for entity ticks. Request the
+        // normal stock ticket first and retry on the next wake scan if needed.
+        if (!sl.entityManager.canPositionTick(orphan.chunkPosition())) {
+            world.keepLoaded(self.getBlockPosition());
+        }
+        if (all.get(uuid) != orphan || orphan.isRemoved() || orphan.isAddedToChunk()) return;
+        Entity present = sl.getEntity(uuid);
+        if (present == orphan) {
+            restoreTracking(orphan);
+            return;
+        }
+        if (present instanceof ModdedEntity worldMe && worldMe.getType() == orphan.getType() && !worldMe.isRemoved()) {
+            worldMe.deserializeFromTagCompound(orphan.serializeToTagCompound());
+            finishSpawn(orphan, worldMe);
             return;
         }
 
-        ensureChunkLoaded(orphan);
-
-        // 关键：如果世界里已有同 UUID 实体（.mca 加载的 / 或被 onEntityAdded 接管的），
-        // 走合并路径，不要创建新的 real 去 addFreshEntity（会造成 UUID 冲突）
-        Entity worldEntity = sl.getEntity(uuid);
-        if (worldEntity instanceof ModdedEntity worldMe) {
-            TagCompound mergeData;
-            try {
-                mergeData = orphan.serializeToTagCompound();
-            } catch (Exception ex) {
-                ModCore.catching(ex, "spawn %s: serialize for merge failed", uuid);
-                return;
-            }
-            try {
-                worldMe.deserializeFromTagCompound(mergeData);
-            } catch (Exception ex) {
-                ModCore.catching(ex, "spawn %s: merge into world entity failed", uuid);
-            }
-            worldMe.setAddedToChunk(true);
-            all.put(uuid, worldMe);
-            orphan.discard();
-            spawnFailures.remove(uuid);
+        if (present != null || sl.entityManager.isLoaded(uuid)) {
+            // A different or still hidden owner must finish its own lifecycle.
+            ModCore.debug("[POOL] wake deferred: UUID still registered %s at %s", uuid, orphan.chunkPosition());
             return;
         }
+        if (!sl.entityManager.canPositionTick(orphan.chunkPosition())) return;
 
-        TagCompound data;
+        TagCompound data = orphan.serializeToTagCompound();
+        boolean accepted = false;
         try {
-            data = orphan.serializeToTagCompound();
-        } catch (Exception ex) {
-            ModCore.catching(ex, "spawn %s: serialize failed", uuid);
-            return;
+            // The constructor rebinds the shared CustomEntity. Keep the old shell
+            // until the level accepts the new one, including all join listeners.
+            ModdedEntity real = new ModdedEntity(orphan.getType(), sl, self);
+            real.deserializeFromTagCompound(data);
+            pendingJoins.add(real);
+            try {
+                accepted = sl.addFreshEntity(real);
+            } finally {
+                pendingJoins.remove(real);
+            }
+            if (accepted) {
+                finishSpawn(orphan, real);
+                world.onEntityAdded(real);
+            }
+        } finally {
+            if (!accepted) {
+                self.setup(orphan);
+                orphan.setAddedToChunk(false);
+                retryAfter.put(uuid, sl.getGameTime() + 20);
+                ModCore.warn("[POOL] Could not spawn %s in %s; keeping offline for retry", uuid, world.getId());
+            }
         }
-
-        EntityType type = orphan.getType();
-        ModdedEntity real = new ModdedEntity(type, orphan.level(), self);
-        real.deserializeFromTagCompound(data);
-
-        all.put(uuid, real);
-        orphan.discard();
-
-        if (sl.addFreshEntity(real)) {
-            spawnFailures.remove(uuid);
-            return;
-        }
-
-        // 第一次失败：knownUuids 里可能有幽灵 UUID（despawn 时 removeEntity 后
-        // PersistentEntitySectionManager 的延迟清理尚未完成，或某种竞态重新写回）。
-        // 场景：spawn 被 checkProximity 立即触发，despawn 的清理还没走完流程。
-        // 强制清一次 knownUuids + visibleEntityStorage，然后重试一次。
-        // 副作用：此时世界里确实没有同 UUID 实体（上面 getEntity 已确认），清掉是安全的。
-        sl.entityManager.knownUuids.remove(uuid);
-        sl.entityManager.visibleEntityStorage.remove(real);
-
-        if (sl.addFreshEntity(real)) {
-            spawnFailures.remove(uuid);
-            ModCore.info("[POOL] addFreshEntity succeeded after purge for %s", uuid);
-            return;
-        }
-
-        // 重试仍失败：还有其他原因，计入失败计数
-        spawnFailures.put(uuid, failures + 1);
-        boolean stillKnown = sl.entityManager.knownUuids.contains(uuid);
-        ModCore.warn("[POOL] addFreshEntity failed for %s (attempt %d/%d) after purge. knownUuids.contains=%s",
-                uuid, failures + 1, MAX_SPAWN_FAILURES, stillKnown);
     }
 
-    private void ensureChunkLoaded(ModdedEntity e) {
-        int chunkX = e.chunkPosition().x;
-        int chunkZ = e.chunkPosition().z;
-        e.level().getChunk(chunkX, chunkZ);
+    private void finishSpawn(ModdedEntity orphan, ModdedEntity real) {
+        UUID uuid = orphan.getUUID();
+        all.put(uuid, real);
+        real.setAddedToChunk(true);
+        retryAfter.remove(uuid);
+        orphan.discard();
+        notifySpawned(real);
+    }
+
+    private void notifySpawned(ModdedEntity real) {
+        UUID uuid = real.getUUID();
+        try {
+            policy.onEntitySpawned(real);
+        } catch (Exception ex) {
+            ModCore.catching(ex, "policy.onEntitySpawned failed for %s", uuid);
+        }
     }
 
     private void flushAndDisable() {
@@ -364,7 +390,9 @@ public class EntityPool {
                 }
             }
         }
-        all.clear();
+        // A failed flush must keep the offline copy available for the next retry.
+        all.values().removeIf(e -> e.isAddedToChunk() || e.isRemoved());
+        retryAfter.keySet().retainAll(all.keySet());
         activelyDespawning.clear();
     }
 

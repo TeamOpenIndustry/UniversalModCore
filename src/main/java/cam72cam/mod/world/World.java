@@ -105,7 +105,9 @@ public class World {
             return;
         }
 
-        if (getWorld(world) == null) {
+        World existing = getWorld(world);
+        if (existing == null || existing.internal != world) {
+            if (existing != null && existing.isServer) EntityPool.unload(existing);
             World worldWrap = new World(world);
             getWorldMap(world).put(worldWrap.getId(), worldWrap);
         }
@@ -120,7 +122,12 @@ public class World {
 
         CommonEvents.World.LOAD.subscribe(World::loadWorld);
 
-        CommonEvents.World.UNLOAD.subscribe(world -> getWorldMap(world).remove(world.dimension().location().toString()));
+        CommonEvents.World.UNLOAD.subscribe(world -> {
+            World previous = getWorld(world);
+            if (previous == null || previous.internal != world) return;
+            getWorldMap(world).remove(previous.getId());
+            if (previous.isServer) EntityPool.unload(previous);
+        });
 
         // Must run before the mod tick handlers (their simulations): a consist saved by
         // the previous session has to be complete before it starts moving again.
@@ -218,9 +225,11 @@ public class World {
      * Wiring from WorldEventListener
      */
     public void onEntityAdded(net.minecraft.world.entity.Entity entityIn) {
-        if (entityByID.containsKey(entityIn.getId())) {
-            // Dupe
-            return;
+        if (isServer && entityIn instanceof ModdedEntity me && EntityPool.isPendingJoin(this, me)) return;
+        Entity previous = entityByID.get(entityIn.getId());
+        if (previous != null) {
+            if (previous.internal == entityIn) return;
+            onEntityRemoved(previous.internal);
         }
 
         Entity entity;
@@ -241,8 +250,6 @@ public class World {
         entityByID.put(entityIn.getId(), entity);
         entityByUUID.put(entity.getUUID(), entity);
 
-        entityByUUID.put(entity.getUUID(), entity);
-
         for (EntityLifecycleListener l : lifecycleListeners) {
             try { l.onEntityAdded(entityIn); } catch (Exception e) { ModCore.catching(e); }
         }
@@ -257,11 +264,14 @@ public class World {
             ModCore.warn("Somehow removed a null entity?");
             return;
         }
-        for (List<Entity> value : entitiesByClass.values()) {
-            value.removeIf(inner -> inner.getUUID().equals(entity.getUUID()));
+        // A late removal must not clear a newer shell with the same UUID or ID.
+        Entity current = entityByID.get(entity.getId());
+        if (current != null && current.internal == entity) {
+            entityByID.remove(entity.getId());
+            if (entityByUUID.get(entity.getUUID()) == current) entityByUUID.remove(entity.getUUID());
+            List<Entity> entries = entitiesByClass.get(current.getClass());
+            if (entries != null) entries.removeIf(inner -> inner == current);
         }
-        entityByID.remove(entity.getId());
-        entityByUUID.remove(entity.getUUID());
         if (entity instanceof ModdedEntity){
             tracker.leave((ModdedEntity) entity);
         }
@@ -295,7 +305,7 @@ public class World {
     public <T extends Entity> T getEntity(UUID id, Class<T> type) {
         Entity ent = entityByUUID.get(id);
         if (ent == null) {
-            CustomEntity offline = EntityPool.lookupOfflineEntity(id);
+            CustomEntity offline = EntityPool.lookupOfflineEntity(this, id);
             if (offline != null) ent = offline;
         }
         if (ent == null) {
