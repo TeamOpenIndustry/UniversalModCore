@@ -71,7 +71,8 @@ public interface IBoundingBox {
     /** Expand this BB to contain another BB */
     IBoundingBox expandToFit(IBoundingBox other);
 
-    /**Find the first intersection point between the given segment and this bounding box
+    /**
+     * Find the first intersection point between the given segment and this bounding box
      * @param start The start point of the segment
      * @param end The end point of the segment
      * @return The first intersection point along the segment, or {@link Optional#empty()} if the segment does not intersect this bounding box
