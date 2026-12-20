@@ -228,6 +228,11 @@ public class ModdedEntity extends Entity implements IEntityAdditionalSpawnData {
         } catch (SerializationException e) {
             ModCore.catching(e, "Invalid sync payload %s for %s", data.get("sync"), this);
         }
+
+        // Forge sets the current angles before this callback, but not the previous
+        // ones. Rendering can start before the first client tick initializes them.
+        prevRotationYaw = rotationYaw;
+        prevRotationPitch = rotationPitch;
     }
 
     @Override
