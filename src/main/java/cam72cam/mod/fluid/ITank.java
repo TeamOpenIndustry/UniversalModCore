@@ -45,21 +45,21 @@ public interface ITank {
             }
 
             @Override
-            public int fill(FluidStack source, TransferContext context) {
+            public int fill(FluidStack fluid, TransferContext context) {
                 IFluidHandlerItem temp = FluidUtil.getFluidHandler(stack.copy().internal);
-                temp.fill(source.internal, true);
+                temp.fill(fluid.internal, true);
                 onUpdate.accept(new ItemStack(temp.getContainer()));
 
-                return internal.fill(source.internal, !context.simulate);
+                return internal.fill(fluid.internal, !context.simulate);
             }
 
             @Override
-            public FluidStack drain(FluidStack dest, TransferContext context) {
+            public FluidStack drain(FluidStack fluid, TransferContext context) {
                 IFluidHandlerItem temp = FluidUtil.getFluidHandler(stack.copy().internal);
-                temp.drain(dest.internal, true);
+                temp.drain(fluid.internal, true);
                 onUpdate.accept(new ItemStack(temp.getContainer()));
 
-                return new FluidStack(internal.drain(dest.internal, !context.simulate));
+                return new FluidStack(internal.drain(fluid.internal, !context.simulate));
             }
         };
     }
@@ -84,61 +84,62 @@ public interface ITank {
             }
 
             @Override
-            public int fill(FluidStack source, TransferContext context) {
+            public int fill(FluidStack fluid, TransferContext context) {
                 // BUG: This is a pretty fundamental problem with how forge's fluid API works.
                 // IFluidHandler should really expose a list of distinct tanks
-                return internal.fill(source.internal, !context.simulate);
+                return internal.fill(fluid.internal, !context.simulate);
             }
 
             @Override
-            public FluidStack drain(FluidStack dest, TransferContext context) {
+            public FluidStack drain(FluidStack fluid, TransferContext context) {
                 // BUG: This is a pretty fundamental problem with how forge's fluid API works.
                 // IFluidHandler should really expose a list of distinct tanks
-                return new FluidStack(internal.drain(dest.internal, !context.simulate));
+                return new FluidStack(internal.drain(fluid.internal, !context.simulate));
             }
         }).collect(Collectors.toList());
     }
 
     /** 
      * Get the current state of fluids within this tank
-     * @return The copy of fluid this tank is holding
+     * @return The original fluid stack this tank is holding
      */
     FluidStack getContents();
 
     /** 
      * Get the maximum capacity of this tank
-     * @return Maximum of fluid that can be stored in this tank
+     * @return Maximum amount of fluid that can be stored in this tank
      */
     int getCapacity();
 
     /**
-     * Determine if a fluid is acceptable by this tank
+     * Determine if a fluid is acceptable to this tank
+     * @param fluid
      * @return {@code true} if this tank should can the fluid as content, otherwise {@code false}
      */
     boolean allows(Fluid fluid);
 
     /**
-     * Fill this tank by the type and amount from source stack
-     * @param source The source fluid stack denoting the type and amount of fluid to be transferred
+     * Fill this tank with the type and amount of the given stack
+     * @param fluid The fluid stack denoting the type and amount of fluid to be transferred
      * @param context Whether to actually perform the change or not
-     * @return The maximum amount of fluid that can be, or the actual amount of fluid that has been inserted into the tank
+     * @return The maximum amount of fluid that can be inserted when simulating, or the actual amount of fluid that has been inserted into the tank
      */
-    int fill(FluidStack source, TransferContext context);
+    int fill(FluidStack fluid, TransferContext context);
 
     /**
-     * Drain this tank by the type and amount from destination stack
-     * @param dest The destination fluid stack denoting the type and amount of fluid to be transferred
+     * Drain this tank with the type and amount of the given stack
+     * @param fluid The fluid stack denoting the type and amount of fluid to be transferred
      * @param context Whether to actually perform the change or not
-     * @return The maximum amount of fluid that can be, or the actual amount of fluid that has been extracted from the tank
+     * @return The maximum amount of fluid that can be extracted when simulating, or the actual amount of fluid that has been extracted from the tank
      */
-    FluidStack drain(FluidStack dest, TransferContext context);
+    FluidStack drain(FluidStack fluid, TransferContext context);
 
     /**
      * Drain fluid from source tank into this tank
      * @param source The source tank
      * @param max The maximum amount of fluid that can be transferred
      * @param context Whether to actually perform the change or not
-     * @return The maximum amount of fluid that can be, or the actual amount of fluid that has been transferred
+     * @return The maximum amount of fluid that can be transferred when simulating, or the actual amount of fluid that has been transferred
      */
     default int drain(ITank source, int max, TransferContext context) {
         ITank dest = this;
@@ -202,7 +203,7 @@ public interface ITank {
      * @param dest The destination tank
      * @param max The maximum amount of fluid that can be transferred
      * @param context Whether to actually perform the change or not
-     * @return The maximum amount of fluid that can be, or the actual amount of fluid that has been transferred
+     * @return The maximum amount of fluid that can be transferred when simulating, or the actual amount of fluid that has been transferred
      */
     default int fill(ITank dest, int max, TransferContext context) {
         return dest.drain(this, max, context);

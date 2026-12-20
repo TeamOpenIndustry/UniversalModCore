@@ -127,7 +127,7 @@ public interface IInventory {
     /**
      * Get the original stack in given slot
      * @param slot The index of slot to be queried
-     * @return The content of the slot, or an empty stack either the slot is empty or invalid
+     * @return The content of the slot, or an empty stack if the slot is empty or invalid
      */
     ItemStack get(int slot);
 
@@ -143,7 +143,7 @@ public interface IInventory {
      * @param slot The index of slot to be inserted
      * @param source The source stack to insert
      * @param context Whether to actually perform the change or not
-     * @return The remaining stack that can't be inserted into, otherwise an empty stack
+     * @return The remaining stack that can't be inserted into this inventory, or an empty stack if everything was transferred
      */
     ItemStack insert(int slot, ItemStack source, TransferContext context);
 
@@ -152,14 +152,14 @@ public interface IInventory {
      * @param slot The index of slot to be extracted
      * @param amount The desired amount of items to extract
      * @param context Whether to actually perform the change or not
-     * @return The stack containing actually extracted items
+     * @return The stack containing the items that would be extracted when simulating, or the actually extracted items
      */
     ItemStack extract(int slot, int amount, TransferContext context);
 
     /**
-     * Get the maximum amount of items that the slot can hold
+     * Get the number of items that the slot can hold
      * @param slot The index of slot to be queried
-     * @return Maximum size of item that can be held in the slot
+     * @return Maximum number of items that can be held in the slot
      */
     int getLimit(int slot);
 

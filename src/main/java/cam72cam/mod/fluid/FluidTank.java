@@ -77,19 +77,19 @@ public class FluidTank implements ITank {
     }
 
     @Override
-    public int fill(FluidStack source, TransferContext context) {
-        if (!allows(source.getFluid())) {
+    public int fill(FluidStack fluid, TransferContext context) {
+        if (!allows(fluid.getFluid())) {
             return 0;
         }
-        return internal.fill(source.internal, !context.simulate);
+        return internal.fill(fluid.internal, !context.simulate);
     }
 
     @Override
-    public FluidStack drain(FluidStack dest, TransferContext context) {
-        if (!allows(dest.getFluid())) {
+    public FluidStack drain(FluidStack fluid, TransferContext context) {
+        if (!allows(fluid.getFluid())) {
             return new FluidStack(null, 0);
         }
-        return new FluidStack(internal.drain(dest.internal, !context.simulate));
+        return new FluidStack(internal.drain(fluid.internal, !context.simulate));
     }
 
     public TagCompound write(TagCompound tag) {

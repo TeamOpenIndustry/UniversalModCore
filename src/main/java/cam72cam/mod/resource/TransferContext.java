@@ -4,10 +4,14 @@ import org.jetbrains.annotations.ApiStatus;
 
 /**
  * Defines the action and context when transferring items, fluid and energy
+ * <p>
+ * External implementors are expected to pass instances of this class back to UMC instead of attempting to handle, as the logic differs vastly across versions
  */
 public class TransferContext {
     /**
-     * Discard the transaction, where the returned value can be used as querying
+     * Do not commit the transaction
+     * <p>
+     * Useful when querying if a transaction can be fully performed
      */
     public static final TransferContext SIMULATE = new TransferContext(true);
     /**
@@ -22,6 +26,7 @@ public class TransferContext {
         this.simulate = simulate;
     }
 
+    @ApiStatus.Internal
     public static TransferContext of(boolean simulate) {
         return simulate ? SIMULATE : EXECUTE;
     }

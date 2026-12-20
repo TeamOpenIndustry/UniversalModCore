@@ -2,8 +2,10 @@ package cam72cam.mod.energy;
 
 import cam72cam.mod.resource.TransferContext;
 import net.minecraftforge.energy.IEnergyStorage;
+import org.jetbrains.annotations.ApiStatus;
 
 public interface IEnergy {
+    @ApiStatus.Internal
     static IEnergy from(IEnergyStorage internal) {
         return new IEnergy() {
             @Override
@@ -32,7 +34,7 @@ public interface IEnergy {
      * Receive energy from other sources
      * @param desired Desired amount of energy that should be received
      * @param context Whether to actually perform the change or not
-     * @return The maximum amount of energy that can be, or the actual amount of energy that has been received
+     * @return The maximum amount of energy that can be received when simulating, or the actual amount of energy that has been received
      */
     int receive(int desired, TransferContext context);
 
@@ -40,7 +42,7 @@ public interface IEnergy {
      * Extract energy from this source
      * @param desired Desired amount of energy that should be extracted
      * @param context Whether to actually perform the change or not
-     * @return The maximum amount of energy that can be, or the actual amount of energy that has been extracted
+     * @return The maximum amount of energy that can be extracted when simulating, or the actual amount of energy that has been extracted
      */
     int extract(int desired, TransferContext context);
 
