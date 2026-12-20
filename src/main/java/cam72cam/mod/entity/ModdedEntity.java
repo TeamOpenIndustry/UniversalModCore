@@ -12,6 +12,7 @@ import cam72cam.mod.util.SingleCache;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -240,6 +241,15 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
     }
 
     /* ISpawnData */
+
+    @Override
+    public void recreateFromPacket(ClientboundAddEntityPacket packet) {
+        super.recreateFromPacket(packet);
+        // Vanilla snapshots the old rotation in moveTo before applying the packet
+        // angles. A frame can render before the first client tick corrects it.
+        yRotO = getYRot();
+        xRotO = getXRot();
+    }
 
     /** @see #load */
     @Override

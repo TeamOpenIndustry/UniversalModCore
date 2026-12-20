@@ -36,6 +36,12 @@ public class CustomEntity extends Entity {
         return true;
     }
 
+    /** Start a fresh render interval at the current pose after a client-side correction. */
+    protected void resetInterpolation() {
+        internal.setOldPosAndRot();
+        internal.getEntityData().set(ModdedEntity.PREV_ROLL, getRotationRoll());
+    }
+
     public boolean allowsDefaultMovement() {
         return true;
     }
