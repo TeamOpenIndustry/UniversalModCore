@@ -43,6 +43,14 @@ public final class MeshPlaneCutter {
         if (template == null) return result;
 
         for (List<ClipVertex> ring : rings) {
+            // A seam between coplanar stair faces is not a corner. Keeping it
+            // creates zero-area triangles and makes ear selection order-dependent.
+            for (int i = ring.size() - 1; i >= 0 && ring.size() >= 3; i--) {
+                Vec3d b = ring.get(i).pos;
+                Vec3d ab = b.subtract(ring.get((i + ring.size() - 1) % ring.size()).pos);
+                Vec3d bc = ring.get((i + 1) % ring.size()).pos.subtract(b);
+                if (ab.dotProduct(bc) >= 0 && ab.crossProduct(bc).length() < 1e-10) ring.remove(i);
+            }
             if (ring.size() < 3) continue;
 
             if (signedArea(ring, plane.normal) < 0) {
@@ -58,6 +66,9 @@ public final class MeshPlaneCutter {
             } else {
                 List<List<ClipVertex>> triangles = earClip(ring, plane.normal);
                 for (List<ClipVertex> tri : triangles) {
+                    // An ear can leave three collinear points on a diagonal through the step.
+                    Vec3d a = tri.get(0).pos;
+                    if (tri.get(1).pos.subtract(a).crossProduct(tri.get(2).pos.subtract(a)).length() < 1e-10) continue;
                     Polygon capPoly = new Polygon(tri, plane.normal);
                     adapter.prepareCap(capPoly, plane, template);
                     result.addAll(adapter.fromTemplate(capPoly, template));
@@ -81,7 +92,7 @@ public final class MeshPlaneCutter {
         Map<Vec3d, ClipVertex> coordMap = new HashMap<>();
         java.util.function.Function<ClipVertex, ClipVertex> getMerged = (v) -> {
             for (Vec3d key : coordMap.keySet()) {
-                if (key.distanceTo(v.pos) < 1e-4) {
+                if (key.distanceTo(v.pos) < 1e-6) {
                     return coordMap.get(key);
                 }
             }
@@ -89,7 +100,7 @@ public final class MeshPlaneCutter {
             return v;
         };
 
-        Map<ClipVertex, List<ClipVertex>> graph = new HashMap<>();
+        Map<ClipVertex, List<ClipVertex>> graph = new LinkedHashMap<>();
         for (Pair<ClipVertex, ClipVertex> p : pairs) {
             ClipVertex a = getMerged.apply(p.getLeft());
             ClipVertex b = getMerged.apply(p.getRight());
@@ -104,7 +115,7 @@ public final class MeshPlaneCutter {
         for (ClipVertex start : graph.keySet()) {
             if (globalVisited.contains(start)) continue;
 
-            Set<ClipVertex> component = new HashSet<>();
+            Set<ClipVertex> component = new LinkedHashSet<>();
             Deque<ClipVertex> stack = new ArrayDeque<>();
             stack.push(start);
             component.add(start);
@@ -276,7 +287,7 @@ public final class MeshPlaneCutter {
         int n = polygon.size();
         if (n < 3) return false;
 
-        double lastCross = 0;
+        // Rings have positive winding; the first three points may be collinear.
         for (int i = 0; i < n; i++) {
             Vec3d p1 = polygon.get(i).pos;
             Vec3d p2 = polygon.get((i + 1) % n).pos;
@@ -284,9 +295,7 @@ public final class MeshPlaneCutter {
             Vec3d v1 = p2.subtract(p1);
             Vec3d v2 = p3.subtract(p2);
             double cross = v1.crossProduct(v2).dotProduct(normal);
-            if (i == 0) {
-                lastCross = cross;
-            } else if (cross * lastCross < 0) {
+            if (cross < -1e-10) {
                 return false;
             }
         }
@@ -373,8 +382,9 @@ public final class MeshPlaneCutter {
         double d1 = sign2D(px, py, ax, ay, bx, by);
         double d2 = sign2D(px, py, bx, by, cx, cy);
         double d3 = sign2D(px, py, cx, cy, ax, ay);
-        boolean hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
-        boolean hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+        // A vertex on the candidate diagonal must block that ear, even after projection.
+        boolean hasNeg = (d1 < -1e-10) || (d2 < -1e-10) || (d3 < -1e-10);
+        boolean hasPos = (d1 > 1e-10) || (d2 > 1e-10) || (d3 > 1e-10);
         return !(hasNeg && hasPos);
     }
 

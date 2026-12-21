@@ -11,7 +11,10 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.neoforged.neoforge.client.model.QuadTransformers;
 import org.joml.Matrix4f;
 import util.Matrix4;
@@ -67,11 +70,16 @@ class BakedScaledModel implements BakedModel {
             variant.setSeed(seed);
             all.addAll(source.getQuads(state, dir, variant));
         }
-        return MeshPlaneCutter.cut(transformQuads(all), plane, new BakedQuadAdapter());
+        BakedQuadAdapter adapter = new BakedQuadAdapter();
+        if (state != null && state.getBlock() instanceof StairBlock && state.getValue(StairBlock.SHAPE) == StairsShape.STRAIGHT) {
+            adapter.trimStairTread(all, state.getValue(StairBlock.FACING), state.getValue(StairBlock.HALF) == Half.TOP);
+        }
+        return MeshPlaneCutter.cut(transformQuads(all), plane, adapter);
     }
 
     private List<BakedQuad> transformQuads(List<BakedQuad> quads) {
-        Matrix4f mat = transform.convertToMoj();
+        // Matrix4 stores translation in the last column; JOML's constructor reads columns.
+        Matrix4f mat = transform.convertToMoj().transpose();
         return QuadTransformers.applying(new Transformation(mat)).process(quads);
     }
 
