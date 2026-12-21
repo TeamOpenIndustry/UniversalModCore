@@ -1,5 +1,6 @@
 package cam72cam.mod.item;
 
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.SerializationException;
 import cam72cam.mod.serialization.TagCompound;
 import cam72cam.mod.serialization.TagField;
@@ -9,6 +10,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
+import cam72cam.mod.serialization.*;
 import org.jetbrains.annotations.ApiStatus;
 
 import javax.annotation.Nonnull;
@@ -17,7 +19,6 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -91,19 +92,19 @@ public class ItemStackHandler implements IInventory {
     }
 
     @Override
-    public ItemStack insert(int slot, ItemStack stack, boolean simulate) {
-        return new ItemStack(internal.insertItem(slot, stack.internal(), simulate));
+    public ItemStack insert(int slot, ItemStack source, TransferContext context) {
+        return new ItemStack(internal.insertItem(slot, source.internal(), context.simulate));
     }
 
     /** Don't call this method unless you know what you're doing! */
     @ApiStatus.AvailableSince("1.3.2")
-    public ItemStack insertUnchecked(int slot, ItemStack stack, boolean simulate) {
-        return new ItemStack(((ItemStackHandlerWrapper)internal).insertItemUnchecked(slot, stack.internal(), simulate));
+    public ItemStack insertUnchecked(int slot, ItemStack stack, TransferContext context) {
+        return new ItemStack(((ItemStackHandlerWrapper)internal).insertItemUnchecked(slot, stack.internal(), context.simulate));
     }
 
     @Override
-    public ItemStack extract(int slot, int amount, boolean simulate) {
-        return new ItemStack(internal.extractItem(slot, amount, simulate));
+    public ItemStack extract(int slot, int amount, TransferContext context) {
+        return new ItemStack(internal.extractItem(slot, amount, context.simulate));
     }
 
     @Override
