@@ -95,7 +95,7 @@ public class ItemStackHandler implements IInventory {
     public ItemStack insert(int slot, ItemStack source, TransferContext context) {
         ItemResource resource = internal.getResource(slot);
         int cnt = source.getCount();
-        try (Transaction tx = Transaction.open()) {
+        try (Transaction tx = context.open()) {
             cnt -= internal.insert(slot, ItemResource.of(source.internal()), cnt, tx);
             if (!context.simulate) tx.commit();
         }
@@ -107,9 +107,8 @@ public class ItemStackHandler implements IInventory {
     public ItemStack insertUnchecked(int slot, ItemStack stack, TransferContext context) {
         ItemResource resource = internal.getResource(slot);
         int cnt = stack.getCount();
-        try (Transaction tx = Transaction.open()) {
+        try (Transaction tx = context.open()) {
             cnt -= internal.insertUnchecked(slot, ItemResource.of(stack.internal()), cnt, tx);
-            if (!context.simulate) tx.commit();
         }
         return new ItemStack(resource.toStack(cnt));
     }
@@ -117,10 +116,9 @@ public class ItemStackHandler implements IInventory {
     @Override
     public ItemStack extract(int slot, int amount, TransferContext context) {
         ItemResource resource = internal.getResource(slot);
-        int cnt = 0;
-        try (Transaction tx = Transaction.openRoot()) {
+        int cnt;
+        try (Transaction tx = context.open()) {
             cnt = internal.extract(resource, amount, tx);
-            if (!context.simulate) tx.commit();
         }
         return new ItemStack(resource.toStack(cnt));
     }

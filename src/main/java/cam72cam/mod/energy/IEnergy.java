@@ -11,12 +11,16 @@ public interface IEnergy {
         return new IEnergy() {
             @Override
             public int receive(int desired, TransferContext context) {
-                return internal.receiveEnergy(desired, context.simulate);
+                try (Transaction tx = context.open()) {
+                    return internal.insert(desired, tx);
+                }
             }
 
             @Override
             public int extract(int desired, TransferContext context) {
-                return internal.extractEnergy(desired, context.simulate);
+                try (Transaction tx = context.open()) {
+                    return internal.extract(desired, tx);
+                }
             }
 
             @Override

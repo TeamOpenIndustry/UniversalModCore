@@ -92,7 +92,9 @@ public class FluidTank implements ITank {
         if (!allows(fluid.getFluid())) {
             return 0;
         }
-        return internal.insert(0, FluidResource.of(fluid.internal), fluid.getAmount(), context.toFluidAction());
+        try (Transaction tx = context.open()) {
+            return internal.insert(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx);
+        }
     }
 
     @Override
@@ -100,7 +102,11 @@ public class FluidTank implements ITank {
         if (!allows(fluid.getFluid())) {
             return new FluidStack(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
         }
-        return new FluidStack(internal.extract(0, FluidResource.of(fluid.internal), fluid.getAmount(), context));
+        int cnt;
+        try (Transaction tx = context.open()) {
+            cnt = internal.extract(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx);
+        }
+        return new FluidStack(fluid.internal.copyWithAmount(cnt));
     }
 
     public TagCompound write(TagCompound tag) {
