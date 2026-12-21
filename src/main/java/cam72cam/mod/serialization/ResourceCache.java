@@ -207,12 +207,21 @@ public class ResourceCache<T> {
     }
 
     public String close() throws IOException {
+        byte[] bytes = null;
         if (provider != null) {
-            Files.write(meta.toPath(), provider.toTag().toBytes());
+            bytes = provider.toTag().toBytes();
+            Files.write(meta.toPath(), bytes);
         }
         provider = null;
         intermediary = null;
-        return hasher.hashBytes(Files.readAllBytes(meta.toPath())).toString();
+        if(bytes == null) {
+            bytes = Files.readAllBytes(meta.toPath());
+        }
+        return hasher.hashBytes(bytes).toString();
+    }
+
+    public T getIntermediary() {
+        return intermediary;
     }
 
     public static class GenericByteBuffer {

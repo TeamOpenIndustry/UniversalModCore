@@ -80,6 +80,10 @@ public final class Polygon {
         List<ClipVertex> verts = getVertices();
         int n = verts.size();
         if (n < 3) return result;
+        if (n == 4) {
+            result.add(new Polygon(verts, getNormal()));
+            return result;
+        }
 
         ClipVertex first = verts.get(0);
         for (int i = 1; i < n - 1; i++) {

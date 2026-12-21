@@ -1,6 +1,8 @@
 package cam72cam.mod.model.common;
 
 import cam72cam.mod.Config;
+import cam72cam.mod.ModCore;
+import cam72cam.mod.model.common.format.MQOParser;
 import cam72cam.mod.model.common.format.OBJParser;
 import cam72cam.mod.model.common.format.Parser;
 import cam72cam.mod.model.common.mesh.Model;
@@ -17,12 +19,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Entry point for the UMC model framework.
- *
- * <p>To support a new model format, register a {@link Parser} with {@link #registerFormat}.
- * OBJ support self-registers via {@code cam72cam.mod.model.common.format.OBJParser}.</p>
- *
- * <p>Typical usage:</p>
+ * Entry point for the UMC model framework. <br>
+ * To support a new model format, register a {@link Parser} with {@link #registerFormat}. <br>
+ * Current built-in model formats are:
+ * <ul>
+ *     <li>Wavefront OBJ ({@code .obj})</li>
+ *     <li>Metasequoia Document ({@code .mqo})</li>
+ *     <li>Zipped Metasequoia Document ({@code .mqoz})</li>
+ * </ul>
+ * Typical usage:
  * <pre>{@code
  * Model model = ModelLoader.load(new Identifier("mymod:models/thing.obj"));
  * try (ModelRenderer.Binding binding =
@@ -36,6 +41,8 @@ public class ModelLoader {
 
     static {
         ModelLoader.registerFormat(OBJParser.EXTENSION, OBJParser::parse);
+        ModelLoader.registerFormat(MQOParser.EXTENSION, MQOParser::parse);
+        ModelLoader.registerFormat(MQOParser.ZIP_EXTENSION, MQOParser::parseMqoz);
     }
 
     /**
@@ -85,17 +92,24 @@ public class ModelLoader {
         String extName = FilenameUtils.getExtension(modelLoc.getPath());
         Parser parser = PARSER.get(extName);
         if (parser == null) {
-            throw new RuntimeException("Unknown model format: " + extName);
+            ModCore.info("Unknown model extension %s, falling back to obj", extName);
+            parser = PARSER.get(OBJParser.EXTENSION);
         }
-
+        ModelCache cache = null;
+        Model result;
+        String hash = null;
         try {
-            ModelCache cache = new ModelCache(modelLoc, scale, variants, lodValues, parser);
-            Model result = cache.buildModel(cacheSeconds);
-            result.hash = cache.closeAndGetHash();
-            return result;
+            cache = new ModelCache(modelLoc, scale, variants, lodValues, parser);
+            result = cache.buildModel(cacheSeconds);
         } catch (IOException e) {
             throw new RuntimeException(e);
+        } finally {
+            if (cache != null) {
+                hash = cache.closeAndGetHash();
+            }
         }
+        result.hash = hash;
+        return result;
     }
 
     @FunctionalInterface

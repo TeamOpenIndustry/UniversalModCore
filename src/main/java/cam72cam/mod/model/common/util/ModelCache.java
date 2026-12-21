@@ -88,7 +88,7 @@ public class ModelCache implements AutoCloseable {
      * @return the loaded model
      */
     public Model buildModel(int cacheSeconds) throws IOException {
-        Supplier<GenericByteBuffer> vboData = cache.getResource("model.bin", builder -> new GenericByteBuffer(builder.build().getVboData()));
+        Supplier<GenericByteBuffer> vboData = cache.getResource("model.bin", builder -> new GenericByteBuffer(builder.build()));
 
         LinkedHashMap<String, ModelGroup> groups = new LinkedHashMap<>();
         for (ModelGroup group : meta.getList("groups", ModelGroup::deserialize)) {
@@ -123,25 +123,35 @@ public class ModelCache implements AutoCloseable {
         int texSize = Math.max(textureWidth, textureHeight);
         for (String variant : meta.getList("variants", k -> k.getString("variant"))) {
             // TreeMap keeps LOD sizes sorted so ModelConfig can use floorEntry/lastEntry
-            NavigableMap<Integer, CachedTexture> lodMap = new TreeMap<>();
-            lodMap.put(texSize, new CachedTexture(textureWidth, textureHeight,
-                                                  cache.getResource(variant + suffix + ".rgba", bm -> getTextureBytes(bm, variant, suffix, null)),
-                                                  cacheSeconds));
+            NavigableMap<Integer, OBJTextureSheet> lodMap = new TreeMap<>();
+            lodMap.put(texSize, new OBJTextureSheet(textureWidth, textureHeight,
+                                                    cache.getResource(variant + suffix + ".rgba", bm -> ModelCache.getTextureBytes(bm, variant, suffix, null)),
+                                                    cacheSeconds));
             for (Integer lodValue : lodValues) {
                 if (lodValue < texSize) {
                     Pair<Integer, Integer> size = scaleSize(textureWidth, textureHeight, lodValue);
-                    lodMap.put(lodValue, new CachedTexture(size.getLeft(), size.getRight(),
-                                                           cache.getResource(variant + "_" + lodValue + suffix + ".rgba", bm -> getTextureBytes(bm, variant, suffix, lodValue)),
-                                                           cacheSeconds));
+                    lodMap.put(lodValue, new OBJTextureSheet(size.getLeft(), size.getRight(),
+                            cache.getResource(variant + "_" + lodValue + suffix + ".rgba", bm -> ModelCache.getTextureBytes(bm, variant, suffix, lodValue)),
+                            cacheSeconds));
                 }
             }
             result.put(variant, lodMap);
         }
+        // One clear per channel
+        SimpleModelBuilder builder = cache.getIntermediary();
+        if (builder != null) {
+            builder.getRepacker().clearCache();
+        }
         return result;
     }
 
-    /** Generates (on cache miss) the RGBA bytes for a texture sheet; {@code lod} is null for the full-size sheet. */
-    private GenericByteBuffer getTextureBytes(SimpleModelBuilder builder, String variant, String suffix, Integer lod) {
+     /**
+      * Generates (on cache miss) the RGBA bytes for a texture sheet.
+      * <p>
+      * {@code lod} is null for the full-size sheet.
+      * */
+    private static GenericByteBuffer getTextureBytes(SimpleModelBuilder builder, String variant, String suffix, Integer lod) {
+        Identifier modelLoc = builder.getModelLoc();
         TextureRepacker repacker = builder.getRepacker();
         Supplier<BufferedImage> source;
         switch (suffix) {

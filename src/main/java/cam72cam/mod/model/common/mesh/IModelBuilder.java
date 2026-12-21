@@ -44,8 +44,14 @@ public interface IModelBuilder {
     int addIndexedNormal(float nx, float ny, float nz);
 
     /**
+     * Adds a vertex color and returns its index for use in {@link #newFace()}.
+     * @return The index of the added color
+     */
+    int addIndexedColor(float r, float g, float b, float a);
+
+    /**
      * Starts a new face.
-     * @return A builder for the new face
+     * @return A builder for the new face, may be a reused one
      */
     IFaceBuilder newFace();
 
@@ -73,9 +79,18 @@ public interface IModelBuilder {
          * @param normalIdx Index of a normal previously added via {@link IModelBuilder#addIndexedNormal}, or -1 if not present
          * @return this face builder
          */
-        IFaceBuilder addVert(int posIdx, int uvIdx, int normalIdx);
+        default IFaceBuilder addVert(int posIdx, int uvIdx, int normalIdx) {
+            return addVert(posIdx, uvIdx, normalIdx, -1);
+        }
 
-        /** Finalizes the face for the builder to do post editions, like triangulation */
+        /**
+         * Adds a vertex reference with vertex color to the face.
+         * @param colorIdx Index of a color previously added via {@link IModelBuilder#addIndexedColor}, or -1 if not present
+         * @return this face builder
+         */
+        IFaceBuilder addVert(int posIdx, int uvIdx, int normalIdx, int colorIdx);
+
+        /** Do finalization stuff like triangulation to this face and bake to the model*/
         void end();
     }
 }
