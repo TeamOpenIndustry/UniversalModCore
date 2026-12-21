@@ -47,22 +47,25 @@ public interface ITank {
 
             @Override
             public int fill(FluidStack fluid, TransferContext context) {
-                net.minecraft.world.item.ItemStack copied = inputCopy.copy().internal();
-                ResourceHandler<FluidResource> temp = ItemAccess.forStack(copied).getCapability(Capabilities.Fluid.ITEM);
-                TransferContext.EXECUTE.withContext(tx -> temp.insert(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx));
-                onUpdate.accept(new ItemStack(copied));
-
-                return context.withContext(tx -> handler.insert(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx));
+                int inserted = context.withContext(tx -> {
+                    net.minecraft.world.item.ItemStack copied = inputCopy.copy().internal();
+                    ResourceHandler<FluidResource> temp = ItemAccess.forStack(copied).getCapability(Capabilities.Fluid.ITEM);
+                    temp.insert(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx);
+                    onUpdate.accept( new ItemStack(copied.copy()));
+                    return handler.insert(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx);
+                });
+                return inserted;
             }
 
             @Override
             public FluidStack drain(FluidStack fluid, TransferContext context) {
-                net.minecraft.world.item.ItemStack copied = inputCopy.copy().internal();
-                ResourceHandler<FluidResource> temp = ItemAccess.forStack(copied).getCapability(Capabilities.Fluid.ITEM);
-                TransferContext.EXECUTE.withContext(tx -> temp.extract(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx));
-                onUpdate.accept(new ItemStack(copied));
-
-                int cnt = context.withContext(tx -> handler.extract(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx));
+                int cnt = context.withContext(tx -> {
+                    net.minecraft.world.item.ItemStack copied = inputCopy.copy().internal();
+                    ResourceHandler<FluidResource> temp = ItemAccess.forStack(copied).getCapability(Capabilities.Fluid.ITEM);
+                    temp.extract(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx);
+                    onUpdate.accept(new ItemStack(copied.copy()));
+                    return handler.extract(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx);
+                });
                 return new FluidStack(fluid.internal.copyWithAmount(cnt));
             }
         };
@@ -173,42 +176,40 @@ public interface ITank {
             return 0;
         }
 
-        // Simulate filling destination
-        maxTransfer = dest.fill(new FluidStack(source.getContents().getFluid(), maxTransfer), TransferContext.SIMULATE);
-        if (maxTransfer == 0) {
-            return maxTransfer;
-        }
-
-        // Simulate draining source
-        FluidStack allowedTransfer = source.drain(new FluidStack(source.getContents().getFluid(), maxTransfer),
-                                                  TransferContext.SIMULATE);
-
-        if (allowedTransfer.getAmount() == 0) {
-            // Can't transfer anything
-            return 0;
-        }
-
         if (context.simulate) {
-            // We can stop here, already performed all the necessary checks (probably).
+            // Simulate filling destination
+            maxTransfer = dest.fill(new FluidStack(source.getContents().getFluid(), maxTransfer), TransferContext.SIMULATE);
+            if (maxTransfer == 0) {
+                return 0;
+            }
+
+            // Simulate draining source
+            FluidStack allowedTransfer = source.drain(new FluidStack(source.getContents().getFluid(), maxTransfer), TransferContext.SIMULATE);
             return allowedTransfer.getAmount();
         }
 
-        // Fill dest
-        int transferred = dest.fill(allowedTransfer, TransferContext.EXECUTE);
-        // Drain source
-        FluidStack check = source.drain(new FluidStack(source.getContents().getFluid(), transferred),
-                                        TransferContext.EXECUTE);
-
-        // If these don't agree there's probably a bug...
-        if (check.getAmount() != transferred) {
-            try {
-                throw new Exception("Invalid fluid transfer!");
-            } catch (Exception e) {
-                ModCore.catching(e);
+        int limit = maxTransfer;
+        return context.withContext(tx -> {
+            TransferContext inTransaction = TransferContext.of(tx);
+            // Fill dest
+            int transferred = dest.fill(new FluidStack(source.getContents().getFluid(), limit), inTransaction);
+            if (transferred == 0) {
+                return 0;
             }
-        }
+            // Drain source
+            FluidStack check = source.drain(new FluidStack(source.getContents().getFluid(), transferred), inTransaction);
 
-        return transferred;
+            // If these don't agree there's probably a bug...
+            if (check.getAmount() != transferred) {
+                try {
+                    throw new Exception("Invalid fluid transfer!");
+                } catch (Exception e) {
+                    ModCore.catching(e);
+                }
+            }
+
+            return transferred;
+        });
     }
 
     /**

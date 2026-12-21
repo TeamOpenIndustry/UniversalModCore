@@ -76,7 +76,7 @@ public class ItemStackHandler implements IInventory {
 
     @Override
     public ItemStack get(int slot) {
-        return new ItemStack(internal.getResource(slot).toStack());
+        return new ItemStack(internal.getResource(slot).toStack(internal.getAmountAsInt(slot)));
     }
 
     @Override

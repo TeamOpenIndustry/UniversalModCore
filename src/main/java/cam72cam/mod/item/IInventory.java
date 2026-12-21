@@ -17,7 +17,7 @@ public interface IInventory {
 
             @Override
             public ItemStack get(int slot) {
-                return new ItemStack(inv.getResource(slot).toStack());
+                return new ItemStack(inv.getResource(slot).toStack(inv.getAmountAsInt(slot)));
             }
 
             @Override
@@ -27,6 +27,9 @@ public interface IInventory {
 
             @Override
             public ItemStack insert(int slot, ItemStack stack, TransferContext context) {
+                if (stack.isEmpty()) {
+                    return stack;
+                }
                 int count = context.withContext(tx -> inv.insert(slot, ItemResource.of(stack.internal()), stack.getCount(), tx));
                 ItemStack copied = stack.copy();
                 copied.setCount(stack.getCount() - count);
@@ -45,9 +48,8 @@ public interface IInventory {
 
             @Override
             public int getLimit(int slot) {
-                return inv.getAmountAsInt(slot);
+                return inv.getCapacityAsInt(slot, ItemResource.EMPTY);
             }
-
         };
     }
 
@@ -123,7 +125,7 @@ public interface IInventory {
 
             @Override
             public int getLimit(int slot) {
-                return 0;
+                return inventory.getMaxStackSize();
             }
         };
     }
