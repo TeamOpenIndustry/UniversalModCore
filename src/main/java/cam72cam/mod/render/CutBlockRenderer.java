@@ -10,6 +10,7 @@ import cam72cam.mod.util.Facing;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockSlab;
 import net.minecraft.block.BlockStairs;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
@@ -117,21 +118,27 @@ final class CutBlockRenderer {
         return min == max ? 0 : Math.max(0, Math.min(1, (value - min) / (max - min)));
     }
 
-    void render(IBlockAccess world, int x, int y, int z) {
+    void render(IBlockAccess world, int x, int y, int z, boolean preview) {
         // Preview models are reused. Cache geometry only, not icons or lighting.
         if (quads == null) quads = geometry(block, meta, min, max, plane);
+        if (quads.isEmpty()) return;
         Tessellator tess = Tessellator.instance;
         int color = block.colorMultiplier(world, x, y, z);
-        int brightness = block.getMixedBrightnessForBlock(world, x, y, z);
+        CutBlockLighting ao = null;
+        if (!preview && Minecraft.isAmbientOcclusionEnabled() && block.getLightValue() == 0) {
+            ao = new CutBlockLighting(meta);
+            ao.sample(block, world, x, y, z, quads);
+        } else {
+            tess.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
+        }
         for (Polygon quad : quads) {
             Facing side = Facing.fromNormal(quad.getNormal());
             IIcon icon = block.getIcon(side.ordinal(), meta);
             if (icon == null) continue;
-            float shade = SHADE[side.ordinal()] / 255f;
-            tess.setBrightness(brightness);
-            tess.setColorOpaque_F(((color >> 16) & 255) * shade, ((color >> 8) & 255) * shade, (color & 255) * shade);
             for (ClipVertex vertex : quad.getVertices()) {
                 Vec3d p = vertex.pos;
+                float shade = (ao == null ? SHADE[side.ordinal()] : ao.apply(tess, side, p)) / 255f;
+                tess.setColorOpaque_F(((color >> 16) & 255) * shade, ((color >> 8) & 255) * shade, (color & 255) * shade);
                 double lx = local(p.x, min.x, max.x);
                 double ly = local(p.y, min.y, max.y);
                 double lz = local(p.z, min.z, max.z);

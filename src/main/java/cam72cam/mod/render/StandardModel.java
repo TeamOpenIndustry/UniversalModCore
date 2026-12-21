@@ -98,7 +98,7 @@ public class StandardModel {
         CutBlockRenderer mesh = box || shaped ? new CutBlockRenderer(block, meta, bmin, bmax, plane) : null;
         models.add(pt -> {
             if (mesh != null && (shaped || plane != null || pt.preview)) {
-                mesh.render(pt.world, pt.x, pt.y, pt.z);
+                mesh.render(pt.world, pt.x, pt.y, pt.z, pt.preview);
                 return;
             }
             // Keep vanilla lighting for uncut blocks, and the native renderer for special models.
