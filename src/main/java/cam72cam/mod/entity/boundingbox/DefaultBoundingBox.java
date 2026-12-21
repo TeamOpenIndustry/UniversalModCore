@@ -2,6 +2,9 @@ package cam72cam.mod.entity.boundingbox;
 
 import cam72cam.mod.math.Vec3d;
 import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.RayTraceResult;
+
+import java.util.Optional;
 
 /** Default implementation of IBoundingBox, do not use directly! */
 public class DefaultBoundingBox implements IBoundingBox {
@@ -90,8 +93,9 @@ public class DefaultBoundingBox implements IBoundingBox {
     }
 
     @Override
-    public boolean intersectsSegment(Vec3d startVec, Vec3d endVec) {
-        return internal.rayTrace(startVec.internal(), endVec.internal()).isPresent();
+    public Optional<Vec3d> intersectsSegment(Vec3d startVec, Vec3d endVec) {
+        Optional<net.minecraft.util.math.Vec3d> result = internal.rayTrace(startVec.internal(), endVec.internal());
+        return result.isPresent() ? Optional.empty() : Optional.of(new Vec3d(result.get()));
     }
 
     @Override

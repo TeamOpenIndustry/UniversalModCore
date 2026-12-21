@@ -1,6 +1,7 @@
 package cam72cam.mod.fluid;
 
 import net.minecraftforge.fluids.capability.IFluidHandler.FluidAction;
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.*;
 
 import java.util.HashSet;
@@ -73,19 +74,19 @@ public class FluidTank implements ITank {
     }
 
     @Override
-    public int fill(FluidStack fluidStack, boolean simulate) {
-        if (!allows(fluidStack.getFluid())) {
+    public int fill(FluidStack fluid, TransferContext context) {
+        if (!allows(fluid.getFluid())) {
             return 0;
         }
-        return internal.fill(fluidStack.internal, simulate ? FluidAction.SIMULATE : FluidAction.EXECUTE);
+        return internal.fill(fluid.internal, !simulate);
     }
 
     @Override
-    public FluidStack drain(FluidStack fluidStack, boolean simulate) {
-        if (!allows(fluidStack.getFluid())) {
+    public FluidStack drain(FluidStack fluid, TransferContext context) {
+        if (!allows(fluid.getFluid())) {
             return new FluidStack(net.minecraftforge.fluids.FluidStack.EMPTY);
         }
-        return new FluidStack(internal.drain(fluidStack.internal, simulate ? FluidAction.SIMULATE : FluidAction.EXECUTE));
+        return new FluidStack(internal.drain(fluid.internal, simulate ? FluidAction.SIMULATE : FluidAction.EXECUTE));
     }
 
     public TagCompound write(TagCompound tag) {
