@@ -1,7 +1,7 @@
 package cam72cam.mod.render.opengl;
 
 import cam72cam.mod.event.ClientEvents;
-import cam72cam.mod.model.obj.VertexBuffer;
+import cam72cam.mod.model.util.VertexBuffer;
 import cam72cam.mod.render.ShaderHelper;
 import cam72cam.mod.util.With;
 import com.mojang.blaze3d.systems.RenderSystem;
