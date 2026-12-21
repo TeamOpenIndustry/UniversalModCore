@@ -23,12 +23,11 @@ apply plugin: 'com.github.johnrengelman.shadow'
 apply plugin: 'org.spongepowered.mixin'
 
 repositories {
-    maven {
-        url "https://cursemaven.com"
-    }
+    maven { url = "https://cursemaven.com" }
+    maven { url = "https://teamopenindustry.cc/maven" }
 }
 
-String umcVersion = "1.3.2"
+String umcVersion = "1.4.0"
 if (!"release".equalsIgnoreCase(System.getProperty("target"))) {
     try {
         umcVersion += "-" + 'git rev-parse --verify --short=7 HEAD'.execute().text.trim()
