@@ -1,8 +1,7 @@
 package cam72cam.mod.model.common.mesh;
 
-import cam72cam.mod.model.obj.VertexBuffer;
+import cam72cam.mod.model.common.util.VertexBuffer;
 import cam72cam.mod.render.common.ModelRenderer;
-import cam72cam.mod.render.obj.OBJRender;
 import cam72cam.mod.render.opengl.VBO;
 import cam72cam.mod.resource.Identifier;
 import util.Matrix4;

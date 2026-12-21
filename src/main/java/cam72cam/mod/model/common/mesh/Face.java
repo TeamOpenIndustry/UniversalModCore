@@ -3,7 +3,7 @@ package cam72cam.mod.model.common.mesh;
 import cam72cam.mod.entity.boundingbox.IBoundingBox;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.model.common.util.FaceAccessor;
-import cam72cam.mod.model.obj.Vec2f;
+import cam72cam.mod.math.Vec2f;
 
 /**
  * An immutable snapshot of a single triangle.

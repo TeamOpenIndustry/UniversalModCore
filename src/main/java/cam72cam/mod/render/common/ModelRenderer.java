@@ -3,7 +3,7 @@ package cam72cam.mod.render.common;
 import cam72cam.mod.model.common.mesh.Model;
 import cam72cam.mod.model.common.mesh.ModelGroup;
 import cam72cam.mod.model.common.mesh.VAOLayout;
-import cam72cam.mod.model.obj.VertexBuffer;
+import cam72cam.mod.model.common.util.VertexBuffer;
 import cam72cam.mod.render.opengl.RenderState;
 import cam72cam.mod.render.opengl.VBO;
 import cam72cam.mod.util.With;

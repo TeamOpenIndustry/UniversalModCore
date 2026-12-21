@@ -123,16 +123,16 @@ public class ModelCache implements AutoCloseable {
         int texSize = Math.max(textureWidth, textureHeight);
         for (String variant : meta.getList("variants", k -> k.getString("variant"))) {
             // TreeMap keeps LOD sizes sorted so ModelConfig can use floorEntry/lastEntry
-            NavigableMap<Integer, OBJTextureSheet> lodMap = new TreeMap<>();
-            lodMap.put(texSize, new OBJTextureSheet(textureWidth, textureHeight,
-                                                    cache.getResource(variant + suffix + ".rgba", bm -> ModelCache.getTextureBytes(bm, variant, suffix, null)),
-                                                    cacheSeconds));
+            NavigableMap<Integer, CachedTexture> lodMap = new TreeMap<>();
+            lodMap.put(texSize, new CachedTexture(textureWidth, textureHeight,
+                                                  cache.getResource(variant + suffix + ".rgba", bm -> ModelCache.getTextureBytes(bm, variant, suffix, null)),
+                                                  cacheSeconds));
             for (Integer lodValue : lodValues) {
                 if (lodValue < texSize) {
                     Pair<Integer, Integer> size = scaleSize(textureWidth, textureHeight, lodValue);
-                    lodMap.put(lodValue, new OBJTextureSheet(size.getLeft(), size.getRight(),
-                            cache.getResource(variant + "_" + lodValue + suffix + ".rgba", bm -> ModelCache.getTextureBytes(bm, variant, suffix, lodValue)),
-                            cacheSeconds));
+                    lodMap.put(lodValue, new CachedTexture(size.getLeft(), size.getRight(),
+                                                           cache.getResource(variant + "_" + lodValue + suffix + ".rgba", bm -> ModelCache.getTextureBytes(bm, variant, suffix, lodValue)),
+                                                           cacheSeconds));
                 }
             }
             result.put(variant, lodMap);

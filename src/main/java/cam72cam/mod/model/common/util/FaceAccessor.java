@@ -5,7 +5,7 @@ import cam72cam.mod.model.common.mesh.Face;
 import cam72cam.mod.model.common.mesh.Model;
 import cam72cam.mod.model.common.mesh.ModelGroup;
 import cam72cam.mod.model.common.mesh.VAOLayout;
-import cam72cam.mod.model.obj.Vec2f;
+import cam72cam.mod.math.Vec2f;
 
 import javax.annotation.Nonnull;
 import java.util.*;
