@@ -13,6 +13,8 @@ configurations {
     modImplementation.extendsFrom umcShade
 }
 
+def targetJavaVersion = JavaVersion.VERSION_21
+
 //PLUGINS//
 
 //MINECRAFT//
@@ -31,7 +33,7 @@ tasks.withType(JavaCompile).configureEach {
 
 jvmdg {
     quiet = false
-    downgradeTo = JavaVersion.VERSION_21
+    downgradeTo = targetJavaVersion
     //Will introduce some untraceable bugs, investigate later
     //multiReleaseOriginal = true
     shadeInlining = false
@@ -63,22 +65,27 @@ unimined.minecraft {
     }
 
     // Support for running in dev environment
-    def downgrade = tasks.register("downgrade", xyz.wagyourtail.jvmdg.gradle.task.files.DowngradeFiles) {
-        inputCollection = sourceSet.output.classesDirs + sourceSet.runtimeClasspath
-        classpath = project.files()
-        outputCollection.files
+    def downgradeTask = tasks.register("downgrade", xyz.wagyourtail.jvmdg.gradle.task.files.DowngradeFiles) {
+        inputCollection = sourceSet.output // Only downgrade project classes
+        classpath = sourceSet.compileClasspath
     }
+
+    def downgradedRunClasspath = {
+        def umcShadeJars = project.configurations.umcShade.files.collect { it.name.replaceFirst(/-downgraded-\d+\.jar$/, '.jar') }
+        (sourceSet.runtimeClasspath - sourceSet.output).filter { !(it.name in umcShadeJars) } +
+                downgradeTask.get().outputCollection +
+                project.files(jvmdg.getDowngradedApi(targetJavaVersion))
+    }
+
+    def devModRoot = { [project.layout.buildDirectory.dir("tmp/downgrade/main").get().asFile] + project.configurations.umcShade.files }
 
     runs.config("client") {
-        classpath = downgrade.get().outputCollection + files(jvmdg.getDowngradedApi(JavaVersion.VERSION_21))
-        var downgradedSrc = project.getLayout().getBuildDirectory().dir("tmp/downgrade/main").get().asFile.toString()
-        environment["MOD_CLASSES"] = "${downgradedSrc};${downgradedSrc}"
+        classpath = downgradedRunClasspath()
+        environment["MOD_CLASSES"] = devModRoot().join(File.pathSeparator)
     }
-
     runs.config("server") {
-        classpath = downgrade.get().outputCollection + files(jvmdg.getDowngradedApi(JavaVersion.VERSION_21))
-        var downgradedSrc = project.getLayout().getBuildDirectory().dir("tmp/downgrade/main").get().asFile.toString()
-        environment["MOD_CLASSES"] = "${downgradedSrc};${downgradedSrc}"
+        classpath = downgradedRunClasspath()
+        environment["MOD_CLASSES"] = devModRoot().join(File.pathSeparator)
     }
 
     defaultRemapJar = true

@@ -1,11 +1,13 @@
 package cam72cam.mod.model.common.util;
 
+import cam72cam.mod.model.common.material.Material;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBuffer;
 import java.awt.image.DataBufferInt;
+import java.awt.image.RescaleOp;
 
 public class ImageUtils {
     public static Pair<Integer, Integer> scaleSize(int width, int height, int maxSize) {
@@ -54,5 +56,27 @@ public class ImageUtils {
             rgba[j + 3] = (byte) (isFastOpaque ? 255 : c_argb >> 24);
         }
         return rgba;
+    }
+
+    public static BufferedImage tint(BufferedImage image, Material material) {
+        if (material.r == 1 && material.g == 1 && material.b == 1 && material.a == 1) {
+            return image;
+        }
+        //Fast path
+        if (image.getType() == BufferedImage.TYPE_INT_ARGB) {
+            return new RescaleOp(new float[]{material.r, material.g, material.b, material.a},
+                                 new float[]{0, 0, 0, 0}, null).filter(image, null);
+        }
+        if (image.getType() == BufferedImage.TYPE_INT_RGB && material.a == 1) {
+            return new RescaleOp(new float[]{material.r, material.g, material.b},
+                                 new float[]{0, 0, 0}, null).filter(image, null);
+        }
+        //Convert to ARGB then draw
+        BufferedImage argb = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = argb.createGraphics();
+        graphics.drawImage(image, 0, 0, null);
+        graphics.dispose();
+        return new RescaleOp(new float[]{material.r, material.g, material.b, material.a},
+                new float[]{0, 0, 0, 0}, null).filter(argb, null);
     }
 }

@@ -66,6 +66,13 @@ public class Material {
         }
     }
 
+    /**
+     * @return Packed color in ARGB format
+     */
+    public int getPackedColor() {
+        return (int) (a * 255) << 24 | (int) (r * 255) << 16 | (int) (g * 255) << 8 | (int) (b * 255);
+    }
+
     public Material setAlbedo(String path) {
         this.texAlbedo = path;
         return this;

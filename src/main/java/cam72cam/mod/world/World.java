@@ -22,14 +22,17 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageScaling;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
@@ -48,12 +51,12 @@ import net.neoforged.neoforge.common.SpecialPlantable;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import org.apache.commons.lang3.NotImplementedException;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
@@ -63,6 +66,7 @@ public class World {
     /* Static access to loaded worlds */
     private static final Map<String, World> clientWorlds = new HashMap<>();
     private static final Map<String, World> serverWorlds = new HashMap<>();
+    private static final Map<ResourceLocation, String> keyCache = new HashMap<>();
     private static final Queue<Consumer<World>> onTicks = new ConcurrentLinkedDeque<>();
 
     /** Internal, do not use */
@@ -92,7 +96,7 @@ public class World {
     }
     /** Helper function to get a world in it's respective map */
     private static World getWorld(Level world){
-        return getWorldMap(world).get(world.dimension().location().toString());
+        return getWorldMap(world).get(id(world));
     }
 
     /** Load world hander, sets up maps and internal handlers */
@@ -105,9 +109,7 @@ public class World {
             return;
         }
 
-        World existing = getWorld(world);
-        if (existing == null || existing.internal != world) {
-            if (existing != null && existing.isServer) EntityPool.unload(existing);
+        if (getWorld(world) == null) {
             World worldWrap = new World(world);
             getWorldMap(world).put(worldWrap.getId(), worldWrap);
         }
@@ -122,16 +124,7 @@ public class World {
 
         CommonEvents.World.LOAD.subscribe(World::loadWorld);
 
-        CommonEvents.World.UNLOAD.subscribe(world -> {
-            World previous = getWorld(world);
-            if (previous == null || previous.internal != world) return;
-            getWorldMap(world).remove(previous.getId());
-            if (previous.isServer) EntityPool.unload(previous);
-        });
-
-        // Must run before the mod tick handlers (their simulations): a consist saved by
-        // the previous session has to be complete before it starts moving again.
-        CommonEvents.World.TICK.subscribe(world -> ChunkManager.onWorldTickEarly(get(world)));
+        CommonEvents.World.UNLOAD.subscribe(world -> getWorldMap(world).remove(id(world)));
 
         CommonEvents.World.TICK.subscribe(world -> onTicks.forEach(fn -> fn.accept(get(world))));
 
@@ -211,11 +204,11 @@ public class World {
 
     /** World's internal ID, Not recommended for general use. */
     public String getId() {
-        return internal.dimension().location().toString();
+        return id(internal);
     }
 
-    public String getStringId() {
-        return getId();
+    private static String id(Level world) {
+        return keyCache.computeIfAbsent(world.dimension().location(), ResourceLocation::toString);
     }
 
     /* Event Methods */
@@ -224,12 +217,10 @@ public class World {
      * Handle tracking entities that have been added to the internal world.
      * Wiring from WorldEventListener
      */
-    public void onEntityAdded(net.minecraft.world.entity.Entity entityIn) {
-        if (isServer && entityIn instanceof ModdedEntity me && EntityPool.isPendingJoin(this, me)) return;
-        Entity previous = entityByID.get(entityIn.getId());
-        if (previous != null) {
-            if (previous.internal == entityIn) return;
-            onEntityRemoved(previous.internal);
+    void onEntityAdded(net.minecraft.world.entity.Entity entityIn) {
+        if (entityByID.containsKey(entityIn.getId())) {
+            // Dupe
+            return;
         }
 
         Entity entity;
@@ -249,35 +240,24 @@ public class World {
         entitiesByClass.get(entity.getClass()).add(entity);
         entityByID.put(entityIn.getId(), entity);
         entityByUUID.put(entity.getUUID(), entity);
-
-        for (EntityLifecycleListener l : lifecycleListeners) {
-            try { l.onEntityAdded(entityIn); } catch (Exception e) { ModCore.catching(e); }
-        }
     }
 
     /**
      * Handle tracking entities that have been removed from the internal world.
      * Wiring from WorldEventListener
      */
-    public void onEntityRemoved(net.minecraft.world.entity.Entity entity) {
+    void onEntityRemoved(net.minecraft.world.entity.Entity entity) {
         if(entity == null) {
             ModCore.warn("Somehow removed a null entity?");
             return;
         }
-        // A late removal must not clear a newer shell with the same UUID or ID.
-        Entity current = entityByID.get(entity.getId());
-        if (current != null && current.internal == entity) {
-            entityByID.remove(entity.getId());
-            if (entityByUUID.get(entity.getUUID()) == current) entityByUUID.remove(entity.getUUID());
-            List<Entity> entries = entitiesByClass.get(current.getClass());
-            if (entries != null) entries.removeIf(inner -> inner == current);
+        for (List<Entity> value : entitiesByClass.values()) {
+            value.removeIf(inner -> inner.getUUID().equals(entity.getUUID()));
         }
+        entityByID.remove(entity.getId());
+        entityByUUID.remove(entity.getUUID());
         if (entity instanceof ModdedEntity){
             tracker.leave((ModdedEntity) entity);
-        }
-
-        for (EntityLifecycleListener l : lifecycleListeners) {
-            try { l.onEntityRemoved(entity); } catch (Exception e) { ModCore.catching(e); }
         }
     }
 
@@ -304,10 +284,6 @@ public class World {
     /** Find UMC entity by MC Entity, assuming type */
     public <T extends Entity> T getEntity(UUID id, Class<T> type) {
         Entity ent = entityByUUID.get(id);
-        if (ent == null) {
-            CustomEntity offline = EntityPool.lookupOfflineEntity(this, id);
-            if (offline != null) ent = offline;
-        }
         if (ent == null) {
             return null;
         }
@@ -369,16 +345,6 @@ public class World {
                                  .collect(Collectors.toList());
     }
 
-    public ModdedEntity createModdedEntity(TagCompound data) {
-        String idStr = data.getString("id");
-        EntityType<? extends ModdedEntity> type = EntityRegistry.typeFromId(idStr);
-        Supplier<CustomEntity> ctr = EntityRegistry.getSupplierFromId(idStr);
-        if (type == null || ctr == null) {
-            throw new RuntimeException("Cannot create entity from id: " + idStr);
-        }
-        return new ModdedEntity(type, internal, ctr);
-    }
-
     /** Add a constructed entity to the world */
     public boolean spawnEntity(Entity ent) {
         return internal.addFreshEntity(ent.internal);
@@ -392,12 +358,6 @@ public class World {
     /** Force a chunk for up to 5s */
     public void keepLoaded(Vec3i pos) {
         ChunkManager.flagEntityPos(this, pos);
-    }
-
-    public void forceLoadChunkAt(Vec3i pos) {
-        if (this.isServer) {
-            internal.getChunk(pos.x >> 4, pos.z >> 4);
-        }
     }
 
     /** Internal, do not use */
@@ -457,7 +417,6 @@ public class World {
             return null;
         }
         te.setLevel(internal);
-        te.onLoad();
         if (te.instance() == null) {
             ModCore.warn("Loaded " + te.isLoaded() + " " + data);
         }
@@ -838,16 +797,5 @@ public class World {
 
     public float getSkyLightLevel(Vec3i pos) {
         return internal.getBrightness(LightLayer.SKY, pos.internal()) / 15f;
-    }
-
-    public interface EntityLifecycleListener {
-        void onEntityAdded(net.minecraft.world.entity.Entity entity);
-        void onEntityRemoved(net.minecraft.world.entity.Entity entity);
-    }
-
-    private static final List<EntityLifecycleListener> lifecycleListeners = new ArrayList<>();
-
-    public static void registerLifecycleListener(EntityLifecycleListener listener) {
-        lifecycleListeners.add(listener);
     }
 }
