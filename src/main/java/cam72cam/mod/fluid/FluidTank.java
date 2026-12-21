@@ -78,7 +78,7 @@ public class FluidTank implements ITank {
         if (!allows(fluid.getFluid())) {
             return 0;
         }
-        return internal.fill(fluid.internal, !simulate);
+        return internal.fill(fluid.internal, context.toFluidAction());
     }
 
     @Override
@@ -86,7 +86,7 @@ public class FluidTank implements ITank {
         if (!allows(fluid.getFluid())) {
             return new FluidStack(net.minecraftforge.fluids.FluidStack.EMPTY);
         }
-        return new FluidStack(internal.drain(fluid.internal, simulate ? FluidAction.SIMULATE : FluidAction.EXECUTE));
+        return new FluidStack(internal.drain(fluid.internal, context.toFluidAction()));
     }
 
     public TagCompound write(TagCompound tag) {

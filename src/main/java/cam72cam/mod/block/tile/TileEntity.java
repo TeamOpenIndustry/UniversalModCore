@@ -351,13 +351,13 @@ public class TileEntity extends net.minecraft.tileentity.TileEntity {
 
                 @Override
                 public int fill(FluidStack resource, FluidAction action) {
-                    return target.fill(new cam72cam.mod.fluid.FluidStack(resource), action.simulate());
+                    return target.fill(new cam72cam.mod.fluid.FluidStack(resource), TransferContext.of(action));
                 }
 
                 @Nonnull
                 @Override
                 public FluidStack drain(FluidStack resource, FluidAction action) {
-                    return target.drain(new cam72cam.mod.fluid.FluidStack(resource), action.simulate()).internal;
+                    return target.drain(new cam72cam.mod.fluid.FluidStack(resource), TransferContext.of(action)).internal;
                 }
 
                 @Nonnull
@@ -366,7 +366,8 @@ public class TileEntity extends net.minecraft.tileentity.TileEntity {
                     if (target.getContents().internal.isEmpty()) {
                         return FluidStack.EMPTY;
                     }
-                    return target.drain(new cam72cam.mod.fluid.FluidStack(new FluidStack(target.getContents().internal, maxDrain)), action.simulate()).internal;
+                    return target.drain(new cam72cam.mod.fluid.FluidStack(new FluidStack(target.getContents().internal, maxDrain)),
+                                        TransferContext.of(action)).internal;
                 }
             }).cast();
         }

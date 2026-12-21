@@ -1,5 +1,6 @@
 package cam72cam.mod.resource;
 
+import net.minecraftforge.fluids.capability.IFluidHandler;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
@@ -29,5 +30,15 @@ public class TransferContext {
     @ApiStatus.Internal
     public static TransferContext of(boolean simulate) {
         return simulate ? SIMULATE : EXECUTE;
+    }
+
+    @ApiStatus.Internal
+    public static TransferContext of(IFluidHandler.FluidAction action) {
+        return action.simulate() ? SIMULATE : EXECUTE;
+    }
+
+    @ApiStatus.Internal
+    public IFluidHandler.FluidAction toFluidAction() {
+        return simulate ? IFluidHandler.FluidAction.SIMULATE : IFluidHandler.FluidAction.EXECUTE;
     }
 }

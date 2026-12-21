@@ -51,7 +51,7 @@ public interface ITank {
                 temp.fill(fluid.internal, IFluidHandler.FluidAction.EXECUTE);
                 onUpdate.accept(new ItemStack(temp.getContainer()));
 
-                return internal.fill(fluid.internal, simulate ? IFluidHandler.FluidAction.SIMULATE : IFluidHandler.FluidAction.EXECUTE);
+                return internal.fill(fluid.internal, context.toFluidAction());
             }
 
             @Override
@@ -60,7 +60,7 @@ public interface ITank {
                 temp.drain(fluid.internal, IFluidHandler.FluidAction.EXECUTE);
                 onUpdate.accept(new ItemStack(temp.getContainer()));
 
-                return new FluidStack(internal.drain(fluid.internal, simulate ? IFluidHandler.FluidAction.SIMULATE : IFluidHandler.FluidAction.EXECUTE));
+                return new FluidStack(internal.drain(fluid.internal, context.toFluidAction()));
             }
         };
     }
@@ -87,14 +87,14 @@ public interface ITank {
             public int fill(FluidStack fluid, TransferContext context) {
                 // BUG: This is a pretty fundamental problem with how forge's fluid API works.
                 // IFluidHandler should really expose a list of distinct tanks
-                return internal.fill(fluid.internal, !simulate);
+                return internal.fill(fluid.internal, context.toFluidAction());
             }
 
             @Override
             public FluidStack drain(FluidStack fluid, TransferContext context) {
                 // BUG: This is a pretty fundamental problem with how forge's fluid API works.
                 // IFluidHandler should really expose a list of distinct tanks
-                return new FluidStack(internal.drain(fluid.internal, !simulate));
+                return new FluidStack(internal.drain(fluid.internal, context.toFluidAction()));
             }
         }).collect(Collectors.toList());
     }
