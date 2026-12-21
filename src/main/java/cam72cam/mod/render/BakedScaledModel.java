@@ -61,6 +61,10 @@ class BakedScaledModel implements BakedModel {
         return quads;
     }
 
+    boolean isCut() {
+        return plane != null;
+    }
+
     private List<BakedQuad> cut(BlockState state, RandomSource rand) {
         // Every side of a weighted model must select the same variant.
         long seed = rand.nextLong();

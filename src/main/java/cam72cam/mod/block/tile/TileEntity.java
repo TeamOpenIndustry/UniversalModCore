@@ -347,6 +347,9 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
             ModCore.error("IN UPDATE: %s", tag);
             ModCore.catching(ex);
         }
+        // The first section build can run before NeoForge calls onLoad on the next tick.
+        // Queue this BE before marking the mesh dirty, so that build snapshots its model data.
+        requestModelDataUpdate();
         BlockState state1 = super.level.getBlockState(super.worldPosition);
         level.sendBlockUpdated(super.worldPosition, state1, state1, 3);
     }

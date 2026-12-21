@@ -10,6 +10,7 @@ import cam72cam.mod.resource.Identifier;
 import cam72cam.mod.util.With;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
@@ -68,7 +69,9 @@ public class StandardModel {
                 : new BakedScaledModel(model, transform, plane)
         );
         models.add(pair);
-        inGuiBlock.put(pair, getRenderFunc(new net.minecraft.world.item.ItemStack(state.getBlock().asItem()), transform));
+        if (plane == null) {
+            inGuiBlock.put(pair, getRenderFunc(new net.minecraft.world.item.ItemStack(state.getBlock().asItem()), transform));
+        }
         return this;
     }
 
@@ -108,7 +111,10 @@ public class StandardModel {
                 : new BakedScaledModel(model, transform, plane)
         );
         models.add(pair);
-        inGuiBlock.put(pair, getRenderFunc(bed.internal(), transform));
+        // The item renderer only knows the original, uncut model.
+        if (plane == null) {
+            inGuiBlock.put(pair, getRenderFunc(bed.internal(), transform));
+        }
         return this;
     }
 
@@ -156,41 +162,42 @@ public class StandardModel {
 
     /** Render only the MC quads in this model */
     public void renderQuads(RenderState state) {
-        if (models.isEmpty()) {
-            return;
-        }
+        boolean itemPass = switch (state.getStage()) {
+            case GUI, ITEM_IN_WORLD, ITEM_IN_GUI, OVERLAY -> true;
+            default -> false;
+        };
+        if (models.isEmpty() || (itemPass && models.size() == inGuiBlock.size())) return;
 
+        // A preceding item draw may have left an entity shader bound. Cut meshes use BLOCK vertices.
+        RenderType blocks = RenderType.cutoutMipped();
+        if (itemPass) blocks.setupRenderState();
         try (With ctx = RenderContext.apply(state.clone().texture(Texture.wrap(new Identifier(TextureAtlas.LOCATION_BLOCKS))))) {
-            BufferBuilder worldRenderer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
-
+            BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
+            PoseStack.Pose pose = new PoseStack().last();
+            int light = state.getPackedLight();
+            RandomSource random = Minecraft.getInstance().font.random;
             for (Pair<BlockState, BakedModel> model : models) {
-                if ((state.getStage() == RenderContext.Stage.GUI
-                        || state.getStage() == RenderContext.Stage.ITEM_IN_WORLD
-                        || state.getStage() == RenderContext.Stage.ITEM_IN_GUI
-                        || state.getStage() == RenderContext.Stage.OVERLAY)
-                    && inGuiBlock.containsKey(model)) {
-                    //Skip here as block's quad behave bad in those consequences
-                    continue;
-                }
-
-                List<BakedQuad> quads = new ArrayList<>();
-
-                int i = Minecraft.getInstance().getBlockColors().getColor(model.getLeft(), null, null, 0);
-                float f = (float)(i >> 16 & 255) / 255.0F;
-                float f1 = (float)(i >> 8 & 255) / 255.0F;
-                float f2 = (float)(i & 255) / 255.0F;
-
-                quads.addAll(model.getRight().getQuads(model.getLeft(), null, Minecraft.getInstance().font.random));
+                if (itemPass && inGuiBlock.containsKey(model)) continue;
+                BlockState block = model.getLeft();
+                BakedModel baked = model.getRight();
+                drawQuads(buffer, pose, block, baked.getQuads(block, null, random), light);
+                if (baked instanceof BakedScaledModel scaled && scaled.isCut()) continue;
                 for (Direction facing : Direction.values()) {
-                    quads.addAll(model.getRight().getQuads(model.getLeft(), facing, Minecraft.getInstance().font.random));
+                    drawQuads(buffer, pose, block, baked.getQuads(block, facing, random), light);
                 }
+            }
+            MeshData data = buffer.build();
+            if (data != null) BufferUploader.draw(data);
+        } finally {
+            if (itemPass) blocks.clearRenderState();
+        }
+    }
 
-                quads.forEach(quad -> worldRenderer.putBulkData(new PoseStack().last(), quad, f, f1, f2, 1.0F, 12 << 4, OverlayTexture.NO_OVERLAY));
-            }
-            MeshData data = worldRenderer.build();
-            if (data != null) {
-                BufferUploader.draw(data);
-            }
+    private static void drawQuads(VertexConsumer buffer, PoseStack.Pose pose, BlockState block, List<BakedQuad> quads, int light) {
+        for (BakedQuad quad : quads) {
+            int color = quad.isTinted() ? Minecraft.getInstance().getBlockColors().getColor(block, null, null, quad.getTintIndex()) : -1;
+            buffer.putBulkData(pose, quad, (color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f,
+                    1.0F, light, OverlayTexture.NO_OVERLAY, true);
         }
     }
 

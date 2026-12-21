@@ -21,7 +21,6 @@ import net.neoforged.api.distmarker.OnlyIn;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -117,11 +116,11 @@ public class EntityRegistry {
                 // Cleanup client side since mc does not call setDead client side...
                 // See ClientEvents registration for related crap
                 Iterable<net.minecraft.world.entity.Entity> iter = ((ClientLevel) w).entitiesForRendering();
-                // To avoid CME on altering backing collections
+                // remove() mutates the live entity lookup and can resize its backing table.
                 List<net.minecraft.world.entity.Entity> snapshot = new ArrayList<>();
                 iter.forEach(snapshot::add);
 
-                for (net.minecraft.world.entity.Entity entity : iter) {
+                for (net.minecraft.world.entity.Entity entity : snapshot) {
                     if (entity instanceof ModdedEntity) {
                         entity.remove(net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
                     }

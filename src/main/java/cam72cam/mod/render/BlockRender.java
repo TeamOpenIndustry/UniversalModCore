@@ -155,7 +155,6 @@ public class BlockRender {
                     if (block instanceof BlockTypeEntity) {
                         TileEntity data = properties.get(TileEntity.TE_PROPERTY);
                         if (data == null || !cls.isInstance(data.instance())) {
-                            System.out.println(data);
                             return EMPTY;
                         }
                         StandardModel out = model.apply(cls.cast(data.instance()));

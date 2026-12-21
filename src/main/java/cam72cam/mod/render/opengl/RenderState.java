@@ -4,6 +4,7 @@ import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.render.OptiFine;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.LightTexture;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.util.Lazy;
 import org.joml.Matrix4f;
@@ -265,6 +266,11 @@ public class RenderState {
         this.cull_face = cull_face;
         return this;
     }
+    public int getPackedLight() {
+        if (lightmap == null) return LightTexture.FULL_BRIGHT;
+        return Math.round(lightmap[0] * RenderContext.FULL_BRIGHT) | (Math.round(lightmap[1] * RenderContext.FULL_BRIGHT) << 16);
+    }
+
     public RenderState lightmap(float block, float sky) {
         this.lightmap = new float[] {block, sky};
         return this;
