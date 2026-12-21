@@ -1,9 +1,7 @@
 package cam72cam.mod.item;
 
-import cam72cam.mod.serialization.SerializationException;
-import cam72cam.mod.serialization.TagCompound;
-import cam72cam.mod.serialization.TagField;
-import cam72cam.mod.serialization.TagMapped;
+import cam72cam.mod.resource.TransferContext;
+import cam72cam.mod.serialization.*;
 import cam72cam.mod.util.RegistryUtil;
 import net.minecraft.core.NonNullList;
 import net.minecraft.util.ProblemReporter;
@@ -94,35 +92,35 @@ public class ItemStackHandler implements IInventory {
     }
 
     @Override
-    public ItemStack insert(int slot, ItemStack stack, boolean simulate) {
+    public ItemStack insert(int slot, ItemStack source, TransferContext context) {
         ItemResource resource = internal.getResource(slot);
-        int cnt = stack.getCount();
+        int cnt = source.getCount();
         try (Transaction tx = Transaction.open()) {
-            cnt -= internal.insert(slot, ItemResource.of(stack.internal()), cnt, tx);
-            if (!simulate) tx.commit();
+            cnt -= internal.insert(slot, ItemResource.of(source.internal()), cnt, tx);
+            if (!context.simulate) tx.commit();
         }
         return new ItemStack(resource.toStack(cnt));
     }
 
     /** Don't call this method unless you know what you're doing! */
     @ApiStatus.AvailableSince("1.3.2")
-    public ItemStack insertUnchecked(int slot, ItemStack stack, boolean simulate) {
+    public ItemStack insertUnchecked(int slot, ItemStack stack, TransferContext context) {
         ItemResource resource = internal.getResource(slot);
         int cnt = stack.getCount();
         try (Transaction tx = Transaction.open()) {
             cnt -= internal.insertUnchecked(slot, ItemResource.of(stack.internal()), cnt, tx);
-            if (!simulate) tx.commit();
+            if (!context.simulate) tx.commit();
         }
         return new ItemStack(resource.toStack(cnt));
     }
 
     @Override
-    public ItemStack extract(int slot, int amount, boolean simulate) {
+    public ItemStack extract(int slot, int amount, TransferContext context) {
         ItemResource resource = internal.getResource(slot);
         int cnt = 0;
         try (Transaction tx = Transaction.openRoot()) {
             cnt = internal.extract(resource, amount, tx);
-            if (!simulate) tx.commit();
+            if (!context.simulate) tx.commit();
         }
         return new ItemStack(resource.toStack(cnt));
     }

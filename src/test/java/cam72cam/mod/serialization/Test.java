@@ -3,6 +3,7 @@ package cam72cam.mod.serialization;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.util.Facing;
+import net.minecraft.core.UUIDUtil;
 import org.junit.jupiter.api.Assertions;
 
 import java.util.ArrayList;
@@ -253,7 +254,7 @@ public class Test {
 
         data = new TagCompound();
         t.uuidO = UUID.randomUUID();
-        data.internal.putUUID("uuidO", t.uuidO);
+        data.internal.store("uuidO", UUIDUtil.CODEC, t.uuidO);
         Assertions.assertEquals(t.uuidO, data.getUUID("uuidO"), data.toString());
     }
 

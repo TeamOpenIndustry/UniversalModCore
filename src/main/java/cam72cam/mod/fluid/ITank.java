@@ -5,6 +5,8 @@ import cam72cam.mod.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
+import cam72cam.mod.resource.TransferContext;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;
 import java.util.Optional;
@@ -15,9 +17,9 @@ import java.util.stream.IntStream;
 public interface ITank {
     /**
      * Get a Tank that represents the contents of an itemstack.  Assumes each item can only have a single tank.
-     *
+     * <p>
      * onUpdate is used for receiving the resultant modified itemstack without actually modifying the input stack (simulate)
-     *
+     * <p>
      * See ImmersiveRailroading's FreightTank for an example.
      */
     static ITank getTank(ItemStack inputCopy, Consumer<ItemStack> onUpdate) {
@@ -43,26 +45,26 @@ public interface ITank {
             }
 
             @Override
-            public int fill(FluidStack fluidStack, boolean simulate) {
+            public int fill(FluidStack fluid, TransferContext context) {
                 IFluidHandlerItem temp = FluidUtil.getFluidHandler(inputCopy.copy().internal()).orElse(null);
-                temp.fill(fluidStack.internal, IFluidHandler.FluidAction.EXECUTE);
+                temp.fill(fluid.internal, IFluidHandler.FluidAction.EXECUTE);
                 onUpdate.accept(new ItemStack(temp.getContainer()));
 
-                return internal.fill(fluidStack.internal, simulate ? IFluidHandler.FluidAction.SIMULATE : IFluidHandler.FluidAction.EXECUTE);
+                return internal.fill(fluid.internal, context.toFluidAction());
             }
 
             @Override
-            public FluidStack drain(FluidStack fluidStack, boolean simulate) {
+            public FluidStack drain(FluidStack fluid, TransferContext context) {
                 IFluidHandlerItem temp = FluidUtil.getFluidHandler(inputCopy.copy().internal()).orElse(null);
-                temp.drain(fluidStack.internal, IFluidHandler.FluidAction.EXECUTE);
+                temp.drain(fluid.internal, IFluidHandler.FluidAction.EXECUTE);
                 onUpdate.accept(new ItemStack(temp.getContainer()));
 
-                return new FluidStack(internal.drain(fluidStack.internal, simulate ? IFluidHandler.FluidAction.SIMULATE : IFluidHandler.FluidAction.EXECUTE));
+                return new FluidStack(internal.drain(fluid.internal, context.toFluidAction()));
             }
         };
     }
 
-    /** Wrap Forge's IFluidHandler, do not use directly */
+    @ApiStatus.Internal
     static List<ITank> getTank(IFluidHandler internal) {
         return IntStream.range(0, internal.getTanks()).mapToObj(i -> new ITank() {
             @Override
@@ -81,48 +83,64 @@ public interface ITank {
             }
 
             @Override
-            public int fill(FluidStack fluidStack, boolean simulate) {
+            public int fill(FluidStack fluid, TransferContext context) {
                 // BUG: This is a pretty fundamental problem with how forge's fluid API works.
                 // IFluidHandler should really expose a list of distinct tanks
-                return internal.fill(fluidStack.internal, simulate ? IFluidHandler.FluidAction.SIMULATE : IFluidHandler.FluidAction.EXECUTE);
+                return internal.fill(fluid.internal, context.toFluidAction());
             }
 
             @Override
-            public FluidStack drain(FluidStack fluidStack, boolean simulate) {
+            public FluidStack drain(FluidStack fluid, TransferContext context) {
                 // BUG: This is a pretty fundamental problem with how forge's fluid API works.
                 // IFluidHandler should really expose a list of distinct tanks
-                return new FluidStack(internal.drain(fluidStack.internal, simulate ? IFluidHandler.FluidAction.SIMULATE : IFluidHandler.FluidAction.EXECUTE));
+                return new FluidStack(internal.drain(fluid.internal, context.toFluidAction()));
             }
         }).collect(Collectors.toList());
     }
 
-    /** Copy of the current contents of the tank */
+    /**
+     * Get the current state of fluids within this tank
+     * @return The original fluid stack this tank is holding
+     */
     FluidStack getContents();
 
-    /** Max capacity */
+    /**
+     * Get the maximum capacity of this tank
+     * @return Maximum amount of fluid that can be stored in this tank
+     */
     int getCapacity();
 
-    /** If a fluid will be accepted into this tank */
+    /**
+     * Determine if a fluid is acceptable to this tank
+     * @param fluid
+     * @return {@code true} if this tank should can the fluid as content, otherwise {@code false}
+     */
     boolean allows(Fluid fluid);
 
     /**
-     * Attempt to fill the tank with as much of the stack as possible
-     *
-     * @return Amount actually transferred
+     * Fill this tank with the type and amount of the given stack
+     * @param fluid The fluid stack denoting the type and amount of fluid to be transferred
+     * @param context Whether to actually perform the change or not
+     * @return The maximum amount of fluid that can be inserted when simulating, or the actual amount of fluid that has been inserted into the tank
      */
-    int fill(FluidStack fluidStack, boolean simulate);
+    int fill(FluidStack fluid, TransferContext context);
 
     /**
-     * Attempt to drain the tank, whitelisting the type of the stack and up to the amount in the stack
-     * @return Fluid/amount actually transferred
+     * Drain this tank with the type and amount of the given stack
+     * @param fluid The fluid stack denoting the type and amount of fluid to be transferred
+     * @param context Whether to actually perform the change or not
+     * @return The maximum amount of fluid that can be extracted when simulating, or the actual amount of fluid that has been extracted from the tank
      */
-    FluidStack drain(FluidStack fluidStack, boolean simulate);
+    FluidStack drain(FluidStack fluid, TransferContext context);
 
     /**
-     * Attempt to drain the inputTank into this tank
-     * @return if anything was transferred
+     * Drain fluid from source tank into this tank
+     * @param source The source tank
+     * @param max The maximum amount of fluid that can be transferred
+     * @param context Whether to actually perform the change or not
+     * @return The maximum amount of fluid that can be transferred when simulating, or the actual amount of fluid that has been transferred
      */
-    default int drain(ITank source, int max, boolean simulate) {
+    default int drain(ITank source, int max, TransferContext context) {
         ITank dest = this;
 
         // Max transfer into dest
@@ -144,28 +162,28 @@ public interface ITank {
         }
 
         // Simulate filling destination
-        maxTransfer = dest.fill(new FluidStack(source.getContents().getFluid(), maxTransfer), true);
+        maxTransfer = dest.fill(new FluidStack(source.getContents().getFluid(), maxTransfer), TransferContext.SIMULATE);
         if (maxTransfer == 0) {
             return maxTransfer;
         }
 
         // Simulate draining source
-        FluidStack allowedTransfer = source.drain(new FluidStack(source.getContents().getFluid(), maxTransfer), true);
+        FluidStack allowedTransfer = source.drain(new FluidStack(source.getContents().getFluid(), maxTransfer), TransferContext.SIMULATE);
 
         if (allowedTransfer.getAmount() == 0) {
             // Can't transfer anything
             return 0;
         }
 
-        if (simulate) {
+        if (context.simulate) {
             // We can stop here, already performed all the necessary checks (probably).
             return allowedTransfer.getAmount();
         }
 
         // Fill dest
-        int transferred = dest.fill(allowedTransfer, false);
+        int transferred = dest.fill(allowedTransfer, TransferContext.EXECUTE);
         // Drain source
-        FluidStack check = source.drain(new FluidStack(source.getContents().getFluid(), transferred), false);
+        FluidStack check = source.drain(new FluidStack(source.getContents().getFluid(), transferred), TransferContext.EXECUTE);
 
         // If these don't agree there's probably a bug...
         if (check.getAmount() != transferred) {
@@ -180,10 +198,13 @@ public interface ITank {
     }
 
     /**
-     * Attempt to drain this tank into the inputTank
-     * @return if anything was transferred
+     * Fill the destination tank with this tank
+     * @param dest The destination tank
+     * @param max The maximum amount of fluid that can be transferred
+     * @param context Whether to actually perform the change or not
+     * @return The maximum amount of fluid that can be transferred when simulating, or the actual amount of fluid that has been transferred
      */
-    default int fill(ITank inputTank, int max, boolean simulate) {
-        return inputTank.drain(this, max, simulate);
+    default int fill(ITank dest, int max, TransferContext context) {
+        return dest.drain(this, max, context);
     }
 }

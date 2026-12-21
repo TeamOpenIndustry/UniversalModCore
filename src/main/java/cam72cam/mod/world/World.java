@@ -63,6 +63,7 @@ public class World {
     /* Static access to loaded worlds */
     private static final Map<String, World> clientWorlds = new HashMap<>();
     private static final Map<String, World> serverWorlds = new HashMap<>();
+    private static final Map<net.minecraft.resources.Identifier, String> keyCache = new HashMap<>();
     private static final Queue<Consumer<World>> onTicks = new ConcurrentLinkedDeque<>();
 
     /** Internal, do not use */
@@ -92,7 +93,7 @@ public class World {
     }
     /** Helper function to get a world in it's respective map */
     private static World getWorld(Level world){
-        return getWorldMap(world).get(world.dimension().identifier().toString());
+        return getWorldMap(world).get(id(world));
     }
 
     /** Load world hander, sets up maps and internal handlers */
@@ -120,7 +121,7 @@ public class World {
 
         CommonEvents.World.LOAD.subscribe(World::loadWorld);
 
-        CommonEvents.World.UNLOAD.subscribe(world -> getWorldMap(world).remove(world.dimension().identifier().toString()));
+        CommonEvents.World.UNLOAD.subscribe(world -> getWorldMap(world).remove(id(world)));
 
         CommonEvents.World.TICK.subscribe(world -> onTicks.forEach(fn -> fn.accept(get(world))));
 
@@ -198,7 +199,11 @@ public class World {
 
     /** World's internal ID, Not recommended for general use. */
     public String getId() {
-        return internal.dimension().identifier().toString();
+        return id(internal);
+    }
+
+    private static String id(Level world) {
+        return keyCache.computeIfAbsent(world.dimension().identifier(), net.minecraft.resources.Identifier::toString);
     }
 
     /* Event Methods */

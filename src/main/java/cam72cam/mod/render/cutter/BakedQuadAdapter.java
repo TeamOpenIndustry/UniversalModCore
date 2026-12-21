@@ -81,7 +81,23 @@ public class BakedQuadAdapter implements PrimitiveAdapter<BakedQuad, QuadTemplat
         }
 
         Facing dir = Facing.from(quad.direction());
-        Vec3d normal = new Vec3d(dir.getXMultiplier(), dir.getYMultiplier(), dir.getZMultiplier());
+        Vec3d normal;
+        if (dir != null) {
+            normal = new Vec3d(dir.getXMultiplier(), dir.getYMultiplier(), dir.getZMultiplier());
+        } else {
+            // Unculled quads can have a null direction.
+            ClipVertex first = verts.getFirst();
+            normal = new Vec3d(first.nx, first.ny, first.nz);
+            if (normal.lengthSquared() < 1.0E-8) {
+                Vec3d e1 = verts.get(1).pos.subtract(first.pos);
+                Vec3d e2 = verts.get(2).pos.subtract(first.pos);
+                normal = e1.crossProduct(e2);
+                if (normal.lengthSquared() < 1.0E-8) {
+                    normal = new Vec3d(0, 1, 0);
+                }
+            }
+            normal = normal.normalize();
+        }
         return new Polygon(verts, normal);
     }
 
