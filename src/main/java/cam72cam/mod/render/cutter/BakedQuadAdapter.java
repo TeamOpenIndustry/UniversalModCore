@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class BakedQuadAdapter implements PrimitiveAdapter<BakedQuad, QuadTemplate> {
@@ -95,10 +96,7 @@ public class BakedQuadAdapter implements PrimitiveAdapter<BakedQuad, QuadTemplat
             int[] data = primitive.getVertices().clone();
             List<ClipVertex> quadVerts = quad.getVertices();
 
-            writeVertex(data, 0, quadVerts.get(3)); // TODO: Seems only this order is right, do we need to keep order in polygon?
-            writeVertex(data, 1, quadVerts.get(0));
-            writeVertex(data, 2, quadVerts.get(1));
-            writeVertex(data, 3, quadVerts.get(2));
+            for (int i = 0; i < 4; i++) writeVertex(data, i, quadVerts.get(i));
 
             result.add(new BakedQuad(
                     data,
@@ -119,16 +117,15 @@ public class BakedQuadAdapter implements PrimitiveAdapter<BakedQuad, QuadTemplat
             return result;
         }
 
-        applyNormal(polygon, template.facing);
+        applyNormal(polygon, polygon.getNormal().scale(-1));
 
-        for (Polygon quad : polygon.convexToQuads()) {
+        // Reverse before splitting: triangle padding must stay at the end, so
+        // consumers using the first three vertices can still compute a normal.
+        List<ClipVertex> outward = new ArrayList<>(polygon.getVertices());
+        Collections.reverse(outward);
+        for (Polygon quad : new Polygon(outward, polygon.getNormal().scale(-1)).convexToQuads()) {
             int[] data = template.source.getVertices().clone();
-            List<ClipVertex> quadVerts = quad.getVertices();
-
-            writeVertex(data, 0, quadVerts.get(3));
-            writeVertex(data, 1, quadVerts.get(2));
-            writeVertex(data, 2, quadVerts.get(1));
-            writeVertex(data, 3, quadVerts.get(0));
+            for (int i = 0; i < 4; i++) writeVertex(data, i, quad.getVertices().get(i));
 
             result.add(new BakedQuad(
                     data,
@@ -142,10 +139,10 @@ public class BakedQuadAdapter implements PrimitiveAdapter<BakedQuad, QuadTemplat
         return result;
     }
 
-    private static void applyNormal(Polygon polygon, Facing facing) {
-        byte nx = (byte) (facing.getXMultiplier() * 127);
-        byte ny = (byte) (facing.getYMultiplier() * 127);
-        byte nz = (byte) (facing.getZMultiplier() * 127);
+    private static void applyNormal(Polygon polygon, Vec3d normal) {
+        byte nx = (byte) Math.round(normal.x * 127);
+        byte ny = (byte) Math.round(normal.y * 127);
+        byte nz = (byte) Math.round(normal.z * 127);
 
         for (ClipVertex vertex : polygon.getVertices()) {
             vertex.nx = nx;

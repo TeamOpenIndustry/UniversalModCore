@@ -180,9 +180,9 @@ public class StandardModel {
                 float f1 = (float)(i >> 8 & 255) / 255.0F;
                 float f2 = (float)(i & 255) / 255.0F;
 
-                quads.addAll(model.getRight().getQuads(null, null, Minecraft.getInstance().font.random));
+                quads.addAll(model.getRight().getQuads(model.getLeft(), null, Minecraft.getInstance().font.random));
                 for (Direction facing : Direction.values()) {
-                    quads.addAll(model.getRight().getQuads(null, facing, Minecraft.getInstance().font.random));
+                    quads.addAll(model.getRight().getQuads(model.getLeft(), facing, Minecraft.getInstance().font.random));
                 }
 
                 quads.forEach(quad -> worldRenderer.putBulkData(new PoseStack().last(), quad, f, f1, f2, 1.0F, 12 << 4, OverlayTexture.NO_OVERLAY));
