@@ -2,7 +2,6 @@ package cam72cam.mod.render;
 
 import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.math.Vec3d;
-import cam72cam.mod.model.obj.VertexBuffer;
 import cam72cam.mod.math.Plane;
 import cam72cam.mod.render.opengl.RenderContext;
 import cam72cam.mod.render.opengl.RenderState;
