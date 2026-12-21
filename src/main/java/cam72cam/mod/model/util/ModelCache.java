@@ -11,6 +11,7 @@ import cam72cam.mod.serialization.ResourceCache;
 import cam72cam.mod.serialization.ResourceCache.GenericByteBuffer;
 import cam72cam.mod.serialization.TagCompound;
 import org.apache.commons.lang3.tuple.Pair;
+import org.jetbrains.annotations.ApiStatus;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -23,9 +24,9 @@ import java.util.stream.Collectors;
 import static cam72cam.mod.model.util.ImageUtils.*;
 
 /**
- * Helper class to load a model from cache, or rebuild the cache if invalid<br>
- * Internal, don't use directly!
+ * Helper class to load a model from cache, or rebuild the cache if invalid
  */
+@ApiStatus.Internal
 public class ModelCache implements AutoCloseable {
     private final Identifier modelLoc;
     private final List<Integer> lodValues;

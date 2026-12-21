@@ -86,19 +86,21 @@ public class FaceAccessor implements Iterable<FaceAccessor> {
 
     /**
      * Convert current accessing face into an {@link Face}.
-     * @return OBJFace of current face
+     * @return Face object of current face
      */
     public Face snapFace() {
         Face.Vertex vert0 = new Face.Vertex(v0);
         Face.Vertex vert1 = new Face.Vertex(v1);
         Face.Vertex vert2 = new Face.Vertex(v2);
-        return new Face(vert0, vert1, vert2, normalOffset != -1 
-                                             ? v0.snapNormal()
-                                             : vert1.pos.subtract(vert0.pos).crossProduct(vert2.pos.subtract(vert0.pos)).normalize());
+        if (normalOffset != -1) {
+            return new Face(vert0, vert1, vert2, v0.snapNormal());
+        }
+        Vec3d norm = vert1.pos.subtract(vert0.pos).crossProduct(vert2.pos.subtract(vert0.pos)).normalize();
+        return new Face(vert0, vert1, vert2, norm);
     }
 
     /**
-     * An iterator designed specifically for for-each loop, use {@code asOBJFace} to create snapshot if you want to store it externally.
+     * An iterator designed specifically for for-each loop, use {@code snapFace} to create snapshot if you want to store it externally.
      * @return Iterator of self, only recommend to use in for-each
      */
     @Override

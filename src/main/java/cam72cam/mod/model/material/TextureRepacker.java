@@ -8,6 +8,7 @@ import cam72cam.mod.model.util.MalformedModelException;
 import cam72cam.mod.resource.Identifier;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.tuple.Pair;
+import org.jetbrains.annotations.ApiStatus;
 
 import javax.imageio.ImageIO;
 import java.awt.*;
@@ -20,7 +21,11 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-/* primer: https://codeincomplete.com/articles/bin-packing/ */
+/**
+ * primer: <a href="https://codeincomplete.com/articles/bin-packing/">bin-packing</a>
+ * @author cam72cam
+ */
+@ApiStatus.Internal
 public class TextureRepacker {
     private static final Color normalFallback = new Color(0xFF8080FF, false);
     private static final Color specularFallback = new Color(0xFF000000, false);

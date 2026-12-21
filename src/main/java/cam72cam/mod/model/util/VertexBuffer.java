@@ -1,5 +1,8 @@
 package cam72cam.mod.model.util;
 
+import org.jetbrains.annotations.ApiStatus;
+
+@ApiStatus.Internal
 public class VertexBuffer {
     public final boolean hasNormals;
     public final int vertsPerFace;

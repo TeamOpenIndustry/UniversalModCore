@@ -15,7 +15,7 @@ import java.util.function.Supplier;
  * The runtime representation of a parsed model.<br>
  * Models are normally obtained via {@link ModelLoader#load} and drawn with
  * {@link ModelRenderer#getRendererFor}. Call {@link #free()} to manually release GPU resources when
- * the model is no longer needed.</p>
+ * the model is no longer needed.
  */
 public class Model {
     private final Identifier location;
