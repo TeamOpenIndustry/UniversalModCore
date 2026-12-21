@@ -9,19 +9,17 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
+import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.TooltipFlag;
 import net.neoforged.neoforge.client.ClientTooltipFlag;
-import net.neoforged.neoforge.client.config.NeoForgeClientConfig;
 
 import java.util.*;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 /** GUI that presents a standard item chooser */
 public class ItemPickerGUI {
@@ -142,7 +140,7 @@ public class ItemPickerGUI {
                 int row = i / stacksX;
                 this.addRenderableWidget(new ItemButton(filteredItems.get(i), startX + col * 32, startY + row * 32) {
                     @Override
-                    public void onPress() {
+                    public void onPress(InputWithModifiers input) {
                         choosenItem = stack;
                         onExit.accept(stack);
                     }

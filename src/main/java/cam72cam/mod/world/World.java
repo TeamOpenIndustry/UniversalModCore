@@ -44,11 +44,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.SpecialPlantable;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedDeque;
@@ -434,7 +433,7 @@ public class World {
 
     /** World time in ticks (Day/Night cycle time)*/
     public long getTime() {
-        return internal.getDayTime();
+        return internal.getGameTime();
     }
 
     /** Time since world was originally created (updated when loaded) */
@@ -677,14 +676,14 @@ public class World {
     public IInventory getInventory(Vec3i offset, Facing dir) {
 		if (dir != null) {
 			ResourceHandler<ItemResource> capability = internal.getCapability(Capabilities.Item.BLOCK, offset.internal(), dir.internal);
-            if (capability instanceof IItemHandlerModifiable) {
-                return IInventory.from((IItemHandlerModifiable) capability);
+            if (capability instanceof ItemStacksResourceHandler handler) {
+                return IInventory.from(handler);
             }
 		} else {
             for(Facing facing : Facing.values()){
-                IItemHandler capability = internal.getCapability(Capabilities.Item.BLOCK, offset.internal(), facing.internal);
-                if (capability instanceof IItemHandlerModifiable) {
-                    return IInventory.from((IItemHandlerModifiable) capability);
+                ResourceHandler<ItemResource> capability = internal.getCapability(Capabilities.Item.BLOCK, offset.internal(), facing.internal);
+                if (capability instanceof ItemStacksResourceHandler handler) {
+                    return IInventory.from(handler);
                 }
             }
         }
@@ -705,13 +704,13 @@ public class World {
     /** Get the tank at this block (accessed from given side) */
     public List<ITank> getTank(Vec3i offset, Facing dir) {
         if (dir != null) {
-            IFluidHandler capability = internal.getCapability(TileEntity.FLUID_HANDLER_BLOCK, offset.internal(), dir.internal);
+            ResourceHandler<FluidResource> capability = internal.getCapability(Capabilities.Fluid.BLOCK, offset.internal(), dir.internal);
             if (capability != null) {
                 return ITank.getTank(capability);
             }
         } else {
             for(Facing facing : Facing.values()){
-                IFluidHandler capability = internal.getCapability(TileEntity.FLUID_HANDLER_BLOCK, offset.internal(), facing.internal);
+                ResourceHandler<FluidResource> capability = internal.getCapability(Capabilities.Fluid.BLOCK, offset.internal(), facing.internal);
                 if (capability != null) {
                     return ITank.getTank(capability);
                 }

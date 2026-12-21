@@ -13,6 +13,11 @@ import java.lang.ref.WeakReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+/* TODO!!!!!
+     Remove IGeomDrawable or provide another VBO-like scoped binder
+     Add back binder
+     Only defer transparency of entity and block phase
+*/
 /**
  * GPU-side renderer (VBO) for a {@link Model}.<br>
  * Renderers are cached per model via {@link #getRendererFor}. To draw, obtain a {@link Binding} with <code>bind</code>,

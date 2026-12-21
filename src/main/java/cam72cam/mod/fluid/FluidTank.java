@@ -9,9 +9,11 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.*;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 import java.util.HashSet;
 import java.util.List;
@@ -21,7 +23,7 @@ import java.util.function.Supplier;
 @TagMapped(FluidTank.Mapper.class)
 public class FluidTank implements ITank {
     // TODO clean up capacity crap.  Probably just want to implement my own fluid handler from scratch TBH
-    public final net.neoforged.neoforge.fluids.capability.templates.FluidTank internal;
+    public final FluidStacksResourceHandler internal;
 
     private Supplier<List<Fluid>> filter;
     private final Set<Runnable> onChange = new HashSet<>();
@@ -32,13 +34,12 @@ public class FluidTank implements ITank {
     }
 
     public FluidTank(FluidStack fluidStack, int capacity) {
-        internal = new net.neoforged.neoforge.fluids.capability.templates.FluidTank(capacity) {
-            public void onContentsChanged() {
-                FluidTank.this.onChange();
-            }
-        };
+        internal = new FluidStacksResourceHandler(1, capacity);
         if (fluidStack != null) {
-            internal.setFluid(fluidStack.internal);
+            try (Transaction tx = Transaction.openRoot()) {
+                internal.insert(0, FluidResource.of(fluidStack.internal), fluidStack.getAmount(), tx);
+                tx.commit();
+            }
         }
     }
 
@@ -53,19 +54,23 @@ public class FluidTank implements ITank {
 
     @Override
     public FluidStack getContents() {
-        return new FluidStack(internal.getFluid());
+        return new FluidStack(internal.getResource(0).toStack(internal.getAmountAsInt(0)));
     }
 
     @Override
     public int getCapacity() {
-        return internal.getCapacity();
+        return internal.getCapacityAsInt(0, FluidResource.EMPTY);
     }
 
     public void setCapacity(int milliBuckets) {
-        if (internal.getFluidAmount() > milliBuckets) {
-            internal.drain(internal.getFluidAmount() - milliBuckets, FluidAction.EXECUTE);
+        if (internal.getAmountAsInt(0) > milliBuckets) {
+            try (Transaction tx = Transaction.openRoot()) {
+                FluidResource resource = internal.getResource(0);
+                internal.extract(0, resource, internal.getAmountAsInt(0) - milliBuckets, tx);
+                tx.commit();
+            }
         }
-        internal.setCapacity(milliBuckets);
+        internal.capacity = milliBuckets;
     }
 
     /**
@@ -79,7 +84,7 @@ public class FluidTank implements ITank {
     @Override
     public boolean allows(Fluid fluid) {
         return (filter == null || filter.get() == null || filter.get().contains(fluid)) &&
-                fluid.internal.stream().anyMatch(f -> internal.isFluidValid(new net.neoforged.neoforge.fluids.FluidStack(f, 1)));
+                fluid.internal.stream().anyMatch(f -> internal.isValid(0, FluidResource.of(f)));
     }
 
     @Override
@@ -87,7 +92,7 @@ public class FluidTank implements ITank {
         if (!allows(fluid.getFluid())) {
             return 0;
         }
-        return internal.fill(fluid.internal, context.toFluidAction());
+        return internal.insert(0, FluidResource.of(fluid.internal), fluid.getAmount(), context.toFluidAction());
     }
 
     @Override
@@ -95,7 +100,7 @@ public class FluidTank implements ITank {
         if (!allows(fluid.getFluid())) {
             return new FluidStack(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
         }
-        return new FluidStack(internal.drain(fluid.internal, context.toFluidAction()));
+        return new FluidStack(internal.extract(0, FluidResource.of(fluid.internal), fluid.getAmount(), context));
     }
 
     public TagCompound write(TagCompound tag) {

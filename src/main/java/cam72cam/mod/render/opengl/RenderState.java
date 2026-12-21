@@ -46,7 +46,7 @@ public class RenderState {
             state -> state.model_view = new Matrix4(RenderSystem.getModelViewMatrix()));
 
     public RenderState() {
-        if (FMLEnvironment.dist.isClient() && RenderSystem.isOnRenderThread()) {
+        if (FMLEnvironment.getDist().isClient() && RenderSystem.isOnRenderThread()) {
             clientInitializer.get().accept(this);
         }
     }

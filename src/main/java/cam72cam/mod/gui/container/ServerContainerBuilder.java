@@ -9,7 +9,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -57,7 +57,8 @@ public class ServerContainerBuilder extends AbstractContainerMenu implements ICo
     public void drawSlot(ItemStackHandler handler, int slotID, int x, int y) {
         x += paddingLeft;
         if (handler != null && handler.getSlotCount() > slotID) {
-            this.addSlot(new SlotItemHandler(handler.internal, slotID, x, y));
+            //TODO WTH Modifier?
+            this.addSlot(new ResourceHandlerSlot(handler.internal, (_, _, _) -> {}, slotID, x, y));
             totalSlots++;
         }
     }

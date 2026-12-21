@@ -6,7 +6,7 @@ import cam72cam.mod.render.opengl.RenderContext;
 import cam72cam.mod.render.opengl.RenderState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
@@ -21,7 +21,7 @@ public abstract class ItemButton extends AbstractButton {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
+    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         graphics.fill(getX(), getY(), getX() + 32, getY() + 32, 0xFFFFFFFF);
         // Pollutes global state...
         // TODO 1.17.1 RenderHelper.turnBackOn();
@@ -31,7 +31,7 @@ public abstract class ItemButton extends AbstractButton {
         try (With ctx = RenderContext.apply(
                 new RenderState().translate(getX(), getY(), 0).scale(2, 2, 1)
         )) {
-            graphics.renderItem(stack.internal(), 0, 0);
+            graphics.item(stack.internal(), 0, 0);
             // TODO 1.20.1 mc.getItemRenderer().renderGuiItemDecorations(new PoseStack(), font, stack.internal, 0, 0);
         }
 

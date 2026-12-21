@@ -2,41 +2,47 @@ package cam72cam.mod.item;
 
 import cam72cam.mod.resource.TransferContext;
 import net.minecraft.world.entity.player.Inventory;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 import org.jetbrains.annotations.ApiStatus;
 
 public interface IInventory {
     @ApiStatus.Internal
-    static IInventory from(IItemHandlerModifiable inv) {
+    static IInventory from(ItemStacksResourceHandler inv) {
         return new IInventory() {
             @Override
             public int getSlotCount() {
-                return inv.getSlots();
+                return inv.size();
             }
 
             @Override
             public ItemStack get(int slot) {
-                return new ItemStack(inv.getStackInSlot(slot));
+                return new ItemStack(inv.getResource(slot).toStack());
             }
 
             @Override
             public void set(int slot, ItemStack stack) {
-                inv.setStackInSlot(slot, stack.internal());
+                inv.set(slot, ItemResource.of(stack.internal()), stack.getCount());
             }
 
             @Override
             public ItemStack insert(int slot, ItemStack stack, TransferContext context) {
-                return new ItemStack(inv.insertItem(slot, stack.internal(), context.simulate));
+                return new ItemStack(inv.insert(slot, ItemResource.of(stack.internal()), stack.getCount(), context.simulate));
             }
 
             @Override
             public ItemStack extract(int slot, int amount, TransferContext context) {
-                return new ItemStack(inv.extractItem(slot, amount, context.simulate));
+                ItemResource resource = inv.getResource(slot);
+                if (resource.isEmpty()) {
+                    return ItemStack.EMPTY;
+                }
+                int actual = inv.extract(slot, resource, amount, context.simulate);
+                return new ItemStack(resource.toStack(actual));
             }
 
             @Override
             public int getLimit(int slot) {
-                return inv.getSlotLimit(slot);
+                return inv.getAmountAsInt(slot);
             }
 
         };

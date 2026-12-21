@@ -51,7 +51,9 @@ import net.neoforged.neoforge.model.data.ModelProperty;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemStackResourceHandler;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -353,7 +355,7 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
         if (target == null) {
             return null;
         }
-        return new IItemHandlerModifiable() {
+        return new ItemStackResourceHandler() {
             @Override
             public int getSlots() {
                 return target.getSlotCount();
@@ -399,7 +401,7 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
         if (target == null) {
             return null;
         }
-        return new IFluidHandler() {
+        return new FluidStacksResourceHandler() {
             @Override
             public int getTanks() {
                 return 1;
@@ -449,7 +451,7 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
         if (target == null) {
             return null;
         }
-        return new IEnergyStorage() {
+        return new EnergyHandler() {
             @Override
             public int receiveEnergy(int maxReceive, boolean simulate) {
                 return target.receive(maxReceive, TransferContext.of(simulate));

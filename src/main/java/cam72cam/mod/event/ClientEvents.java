@@ -253,7 +253,7 @@ public class ClientEvents {
         }
 
         @SubscribeEvent
-        public static void onColorSetup(RegisterColorHandlersEvent.Block event) {
+        public static void onColorSetup(RegisterColorHandlersEvent.BlockTintSources event) {
             BlockRender.onPostColorSetup(event.getBlockColors());
         }
 

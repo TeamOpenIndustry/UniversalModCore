@@ -2,14 +2,14 @@ package cam72cam.mod.fluid;
 
 import cam72cam.mod.ModCore;
 import cam72cam.mod.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import cam72cam.mod.resource.TransferContext;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -23,77 +23,82 @@ public interface ITank {
      * See ImmersiveRailroading's FreightTank for an example.
      */
     static ITank getTank(ItemStack inputCopy, Consumer<ItemStack> onUpdate) {
-        Optional<IFluidHandlerItem> handler = FluidUtil.getFluidHandler(inputCopy.internal());
-        if (handler.isEmpty()) {
+        ResourceHandler<FluidResource> handler = ItemAccess.forStack(inputCopy.internal()).getCapability(Capabilities.Fluid.ITEM);
+        if (handler == null) {
             return null;
         }
-        IFluidHandlerItem internal = handler.orElse(null);
         return new ITank() {
             @Override
             public FluidStack getContents() {
-                return new FluidStack(internal.getFluidInTank(0));
+                int amount = handler.getAmountAsInt(0);
+                return new FluidStack(handler.getResource(0).toStack(amount));
             }
 
             @Override
             public int getCapacity() {
-                return internal.getTankCapacity(0);
+                return handler.getCapacityAsInt(0, FluidResource.EMPTY);
             }
 
             @Override
             public boolean allows(Fluid fluid) {
-                return fluid.internal.stream().anyMatch(f -> internal.isFluidValid(0, new net.neoforged.neoforge.fluids.FluidStack(f, 1)));
+                return fluid.internal.stream().anyMatch(f -> handler.isValid(0, FluidResource.of(f)));
             }
 
             @Override
             public int fill(FluidStack fluid, TransferContext context) {
-                IFluidHandlerItem temp = FluidUtil.getFluidHandler(inputCopy.copy().internal()).orElse(null);
-                temp.fill(fluid.internal, IFluidHandler.FluidAction.EXECUTE);
-                onUpdate.accept(new ItemStack(temp.getContainer()));
+                net.minecraft.world.item.ItemStack copied = inputCopy.copy().internal();
+                ResourceHandler<FluidResource> temp = ItemAccess.forStack(copied).getCapability(Capabilities.Fluid.ITEM);
+                temp.insert(0, FluidResource.of(fluid.internal), fluid.getAmount(), context);
+                onUpdate.accept(new ItemStack(copied));
 
-                return internal.fill(fluid.internal, context.toFluidAction());
+                return handler.insert(0, FluidResource.of(fluid.internal), fluid.getAmount(), context);
             }
 
             @Override
             public FluidStack drain(FluidStack fluid, TransferContext context) {
-                IFluidHandlerItem temp = FluidUtil.getFluidHandler(inputCopy.copy().internal()).orElse(null);
-                temp.drain(fluid.internal, IFluidHandler.FluidAction.EXECUTE);
-                onUpdate.accept(new ItemStack(temp.getContainer()));
+                net.minecraft.world.item.ItemStack copied = inputCopy.copy().internal();
+                ResourceHandler<FluidResource> temp = ItemAccess.forStack(copied).getCapability(Capabilities.Fluid.ITEM);
+                temp.extract(0, FluidResource.of(fluid.internal), fluid.getAmount(), context);
+                onUpdate.accept(new ItemStack(copied));
 
-                return new FluidStack(internal.drain(fluid.internal, context.toFluidAction()));
+                return new FluidStack(handler.extract(0, FluidResource.of(fluid.internal), fluid.getAmount(), context));
             }
         };
     }
 
     @ApiStatus.Internal
-    static List<ITank> getTank(IFluidHandler internal) {
-        return IntStream.range(0, internal.getTanks()).mapToObj(i -> new ITank() {
+    static List<ITank> getTank(ResourceHandler<FluidResource> internal) {
+        return IntStream.range(0, internal.size()).mapToObj(i -> new ITank() {
             @Override
             public FluidStack getContents() {
-                return new FluidStack(internal.getFluidInTank(i));
+                int amount = internal.getAmountAsInt(i);
+                return new FluidStack(internal.getResource(i).toStack(amount));
             }
 
             @Override
             public int getCapacity() {
-                return internal.getTankCapacity(i);
+                return internal.getCapacityAsInt(i, FluidResource.EMPTY);
             }
 
             @Override
             public boolean allows(Fluid fluid) {
-                return fluid.internal.stream().anyMatch(f -> internal.isFluidValid(i, new net.neoforged.neoforge.fluids.FluidStack(f, 1)));
+                return fluid.internal.stream().anyMatch(f -> internal.isValid(i, FluidResource.of(f)));
             }
 
             @Override
             public int fill(FluidStack fluid, TransferContext context) {
                 // BUG: This is a pretty fundamental problem with how forge's fluid API works.
                 // IFluidHandler should really expose a list of distinct tanks
-                return internal.fill(fluid.internal, context.toFluidAction());
+                return internal.insert(i, FluidResource.of(fluid.internal), fluid.getAmount(), context);
             }
 
             @Override
             public FluidStack drain(FluidStack fluid, TransferContext context) {
                 // BUG: This is a pretty fundamental problem with how forge's fluid API works.
                 // IFluidHandler should really expose a list of distinct tanks
-                return new FluidStack(internal.drain(fluid.internal, context.toFluidAction()));
+                int amount = internal.extract(i, FluidResource.of(fluid.internal), fluid.getAmount(), context);
+                net.neoforged.neoforge.fluids.FluidStack stack = fluid.internal.copyWithAmount(amount);
+                return new FluidStack(stack);
             }
         }).collect(Collectors.toList());
     }

@@ -1,12 +1,13 @@
 package cam72cam.mod.energy;
 
 import cam72cam.mod.resource.TransferContext;
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jetbrains.annotations.ApiStatus;
 
 public interface IEnergy {
     @ApiStatus.Internal
-    static IEnergy from(IEnergyStorage internal) {
+    static IEnergy from(EnergyHandler internal) {
         return new IEnergy() {
             @Override
             public int receive(int desired, TransferContext context) {
@@ -20,12 +21,12 @@ public interface IEnergy {
 
             @Override
             public int getCurrent() {
-                return internal.getEnergyStored();
+                return internal.getAmountAsInt();
             }
 
             @Override
             public int getMax() {
-                return internal.getMaxEnergyStored();
+                return internal.getCapacityAsInt();
             }
         };
     }

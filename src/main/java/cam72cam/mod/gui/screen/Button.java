@@ -2,10 +2,15 @@ package cam72cam.mod.gui.screen;
 
 import cam72cam.mod.entity.Player;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.client.gui.widget.ExtendedButton;
 
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -23,26 +28,26 @@ public class Button implements IWidget{
     protected final AbstractWidget button;
 
     /** Internal MC obj */
-    private static class InternalButton extends AbstractButton {
+    private static class InternalButton extends ExtendedButton {
         private Consumer<Player.Hand> clicker = hand -> {};
 
         public InternalButton(int xIn, int yIn, int widthIn, int heightIn, String msg) {
-            super(xIn, yIn, widthIn, heightIn, Component.literal(msg));
+            super(xIn, yIn, widthIn, heightIn, Component.literal(msg), (_) -> {});
         }
 
         @Override
-        protected boolean isValidClickButton(int p_isValidClickButton_1_) {
-            return p_isValidClickButton_1_ == 1 || p_isValidClickButton_1_ == 0;
+        protected boolean isValidClickButton(MouseButtonInfo buttonInfo) {
+            return buttonInfo.button() == 1 || buttonInfo.button() == 0;
         }
 
         @Override
-        public boolean mouseClicked(double p_mouseClicked_1_, double p_mouseClicked_3_, int p_mouseClicked_5_) {
+        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
             if (this.active && this.visible) {
-                if (this.isValidClickButton(p_mouseClicked_5_)) {
-                    boolean flag = this.isMouseOver(p_mouseClicked_1_, p_mouseClicked_3_);
+                if (this.isValidClickButton(event.buttonInfo())) {
+                    boolean flag = this.isMouseOver(event.x(), event.y());
                     if (flag) {
                         this.playDownSound(Minecraft.getInstance().getSoundManager());
-                        clicker.accept(p_mouseClicked_5_ == 0 ? Player.Hand.PRIMARY : Player.Hand.SECONDARY);
+                        clicker.accept(event.button() == 0 ? Player.Hand.PRIMARY : Player.Hand.SECONDARY);
                         return true;
                     }
                 }
@@ -54,12 +59,12 @@ public class Button implements IWidget{
         }
 
         @Override
-        public void onPress() {
+        public void onPress(InputWithModifiers input) {
             clicker.accept(Player.Hand.PRIMARY);
         }
 
         @Override
-        protected void updateWidgetNarration(NarrationElementOutput p_259858_) {
+        public void updateWidgetNarration(NarrationElementOutput p_259858_) {
             this.defaultButtonNarrationText(p_259858_);
         }
     }
