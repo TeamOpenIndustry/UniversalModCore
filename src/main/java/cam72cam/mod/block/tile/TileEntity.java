@@ -388,13 +388,13 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
             @Nonnull
             @Override
             public ItemStack insertItem(int slot, @Nonnull ItemStack stack, boolean simulate) {
-                return target.insert(slot, new cam72cam.mod.item.ItemStack(stack), simulate).internal();
+                return target.insert(slot, new cam72cam.mod.item.ItemStack(stack), TransferContext.of(simulate)).internal();
             }
 
             @Nonnull
             @Override
             public ItemStack extractItem(int slot, int amount, boolean simulate) {
-                return target.extract(slot, amount, simulate).internal();
+                return target.extract(slot, amount, TransferContext.of(simulate)).internal();
             }
 
             @Override
