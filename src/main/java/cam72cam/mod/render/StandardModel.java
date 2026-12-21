@@ -91,12 +91,16 @@ public class StandardModel {
         models.add((pt) -> {
             Block block = Block.getBlockFromItem(stack.internal.getItem());
             if (block != null) {
+                // Special renderers don't necessarily draw a box. Leave them on their native path.
+                if (plane != null && block.getRenderType() == 0) {
+                    CutBlockRenderer.render(block, stack.internal.getMetadata(), pt.world, pt.x, pt.y, pt.z, bmin, bmax, plane);
+                    return;
+                }
                 renderBlocks.blockAccess = pt.world;
                 renderBlocks.setRenderBounds(bmin.x, bmin.y, bmin.z, bmax.x, bmax.y, bmax.z);
                 renderBlocks.lockBlockBounds = true;
                 renderBlocks.renderBlockAllFaces(block, pt.x, pt.y, pt.z);
                 renderBlocks.lockBlockBounds = false;
-                //TODO Plane cutting for 1.7.10
             }
         });
         return this;
