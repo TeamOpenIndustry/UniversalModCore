@@ -37,6 +37,16 @@ public class CustomEntity extends Entity {
         return true;
     }
 
+    /** Start a fresh render interval after a spawn or authoritative correction. */
+    protected void resetInterpolation() {
+        internal.lastTickPosX = internal.prevPosX = internal.posX;
+        internal.lastTickPosY = internal.prevPosY = internal.posY;
+        internal.lastTickPosZ = internal.prevPosZ = internal.posZ;
+        internal.prevRotationYaw = internal.rotationYaw;
+        internal.prevRotationPitch = internal.rotationPitch;
+        internal.getDataWatcher().updateObject(ModdedEntity.PREV_ROLL, getRotationRoll());
+    }
+
     public boolean allowsDefaultMovement() {
         return true;
     }
@@ -98,7 +108,8 @@ public class CustomEntity extends Entity {
 
     @Override
     public float getRotationRoll(float partialTicks) {
-        return getPrevRotationRoll() + (getRotationRoll() - getPrevRotationRoll()) * partialTicks;
+        float prev = getPrevRotationRoll();
+        return prev + (getRotationRoll() - prev) * Math.max(0, Math.min(1, partialTicks));
     }
 
     @Override

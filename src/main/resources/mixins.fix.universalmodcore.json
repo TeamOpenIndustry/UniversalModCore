@@ -10,8 +10,11 @@
     "minVersion": "0.5.0"
   },
   "mixins": [
-    "multi_release.MixinJarDiscoverer"
+    "multi_release.MixinJarDiscoverer",
+    "entity_tracking.MixinChunk",
+    "entity_tracking.EntityPlayerMPAccessor"
   ],
   "client": [
+    "entity_tracking.MixinWorldClient"
   ]
 }

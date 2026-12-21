@@ -70,4 +70,8 @@ public class MinecraftClient {
     public static boolean isPaused() {
         return Minecraft.getMinecraft().isGamePaused();
     }
+
+    public static void sendChatMessage(String message) {
+        Minecraft.getMinecraft().thePlayer.sendChatMessage(message);
+    }
 }

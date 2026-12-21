@@ -287,4 +287,12 @@ public class Entity {
     public int getId() {
         return internal.getEntityId();
     }
+
+    public boolean isAddedToChunk() {
+        return internal.addedToChunk;
+    }
+
+    public void setAddedToChunk(boolean added) {
+        internal.addedToChunk = added;
+    }
 }

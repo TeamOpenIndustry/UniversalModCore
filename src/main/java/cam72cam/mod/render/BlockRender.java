@@ -94,8 +94,17 @@ public class BlockRender {
         registerModelOnly(block, model, cls);
     }
 
+    private static final java.util.Set<Class<? extends BlockEntity>> modelOnly = new java.util.HashSet<>();
+
+    public static boolean isModelOnly(TileEntity tile) {
+        BlockEntity block = tile.instance();
+        return block != null && modelOnly.contains(block.getClass());
+    }
+
     /** Gags need the chunk geometry but no per-frame tile renderer. */
     public static <T extends BlockEntity> void registerModelOnly(BlockType block, Function<T, StandardModel> model, Class<T> cls) {
+        if (!renderers.containsKey(cls)) modelOnly.add(cls);
+        else modelOnly.remove(cls);
         int renderID = RenderingRegistry.getNextAvailableRenderId();
 
         RenderingRegistry.registerBlockHandler(renderID, new ISimpleBlockRenderingHandler() {
