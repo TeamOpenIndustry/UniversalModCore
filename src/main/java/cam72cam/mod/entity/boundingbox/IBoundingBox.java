@@ -4,6 +4,8 @@ import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import net.minecraft.util.AxisAlignedBB;
 
+import java.util.Optional;
+
 public interface IBoundingBox {
     IBoundingBox INFINITE = new DefaultBoundingBox(AxisAlignedBB.getBoundingBox(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY));
     IBoundingBox ORIGIN = new DefaultBoundingBox(AxisAlignedBB.getBoundingBox(0,0,0,0,0,0));
@@ -69,8 +71,13 @@ public interface IBoundingBox {
     /** Expand this BB to contain another BB */
     IBoundingBox expandToFit(IBoundingBox other);
 
-    /** Does the line represented by these coords intersect this BB */
-    boolean intersectsSegment(Vec3d start, Vec3d end);
+    /**
+     * Find the first intersection point between the given segment and this bounding box
+     * @param start The start point of the segment
+     * @param end The end point of the segment
+     * @return The first intersection point along the segment, or {@link Optional#empty()} if the segment does not intersect this bounding box
+     */
+    Optional<Vec3d> intersectsSegment(Vec3d start, Vec3d end);
 
     /** Is this vector within bounds */
     boolean contains(Vec3d vec);

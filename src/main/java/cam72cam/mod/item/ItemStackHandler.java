@@ -4,6 +4,7 @@ import net.minecraft.inventory.IInvBasic;
 import net.minecraft.inventory.InventoryBasic;
 
 import java.util.ArrayList;
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.*;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -79,24 +80,25 @@ public class ItemStackHandler implements IInventory {
     /** Don't call this method unless you know what you're doing! */
     @ApiStatus.AvailableSince("1.3.2")
     public void setUnchecked(int slot, ItemStack stack) {
+        //No checks in 1.7.10
         internal.setInventorySlotContentsUnchecked(slot, stack.isEmpty() ? null : stack.internal);
     }
 
     @Override
-    public ItemStack insert(int slot, ItemStack stack, boolean simulate) {
-        return IInventory.from(internal).insert(slot, stack, simulate);
+    public ItemStack insert(int slot, ItemStack source, TransferContext context) {
+        return IInventory.from(internal).insert(slot, source, context);
     }
 
     /** Don't call this method unless you know what you're doing! */
     @ApiStatus.AvailableSince("1.3.2")
-    public ItemStack insertUnchecked(int slot, ItemStack stack, boolean simulate) {
+    public ItemStack insertUnchecked(int slot, ItemStack stack, TransferContext context) {
         //No checks in 1.7.10
-        return insert(slot, stack, simulate);
+        return insert(slot, stack, context);
     }
 
     @Override
-    public ItemStack extract(int slot, int amount, boolean simulate) {
-        return IInventory.from(internal).extract(slot, amount, simulate);
+    public ItemStack extract(int slot, int amount, TransferContext context) {
+        return IInventory.from(internal).extract(slot, amount, context);
     }
 
     @Override

@@ -9,6 +9,7 @@ import cam72cam.mod.fluid.ITank;
 import cam72cam.mod.item.IInventory;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.resource.Identifier;
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.SerializationException;
 import cam72cam.mod.serialization.TagSerializer;
 import cam72cam.mod.util.Facing;
@@ -344,12 +345,12 @@ public class TileEntity extends net.minecraft.tileentity.TileEntity implements I
 
     @Override
     public int receiveEnergy(ForgeDirection dir, int maxReceive, boolean simulate) {
-        return getEnergy(Facing.from(dir)) == null ? 0 : getEnergy(Facing.from(dir)).receive(maxReceive, simulate);
+        return getEnergy(Facing.from(dir)) == null ? 0 : getEnergy(Facing.from(dir)).receive(maxReceive, TransferContext.of(simulate));
     }
 
     @Override
     public int extractEnergy(ForgeDirection dir, int maxExtract, boolean simulate) {
-        return getEnergy(Facing.from(dir)) == null ? 0 : getEnergy(Facing.from(dir)).extract(maxExtract, simulate);
+        return getEnergy(Facing.from(dir)) == null ? 0 : getEnergy(Facing.from(dir)).extract(maxExtract, TransferContext.of(simulate));
     }
 
     @Override
@@ -375,13 +376,13 @@ public class TileEntity extends net.minecraft.tileentity.TileEntity implements I
     @Override
     public boolean canInsertItem(int slot, ItemStack stack, int side) {
         IInventory inv = getInventory(null);
-        return inv != null && stack != null && inv.insert(slot, new cam72cam.mod.item.ItemStack(stack), true).getCount() != stack.stackSize;
+        return inv != null && stack != null && inv.insert(slot, new cam72cam.mod.item.ItemStack(stack), TransferContext.SIMULATE).getCount() != stack.stackSize;
     }
 
     @Override
     public boolean canExtractItem(int slot, ItemStack stack, int side) {
         IInventory inv = getInventory(null);
-        return inv != null && stack != null && !inv.extract(slot, stack.stackSize, true).isEmpty();
+        return inv != null && stack != null && !inv.extract(slot, stack.stackSize, TransferContext.SIMULATE).isEmpty();
     }
 
     @Override
@@ -412,7 +413,7 @@ public class TileEntity extends net.minecraft.tileentity.TileEntity implements I
     @Override
     public ItemStack decrStackSize(int slot, int count) {
         IInventory inv = getInventory(null);
-        return inv == null ? null : inv.extract(slot, count, false).internal;
+        return inv == null ? null : inv.extract(slot, count, TransferContext.EXECUTE).internal;
     }
 
     @Override
@@ -447,17 +448,20 @@ public class TileEntity extends net.minecraft.tileentity.TileEntity implements I
     public boolean isItemValidForSlot(int slot, ItemStack stack) {
         IInventory inv = getInventory(null);
         // remainder != input size
-        return inv != null && stack != null && inv.insert(slot, new cam72cam.mod.item.ItemStack(stack), true).getCount() != stack.stackSize;
+        return inv != null && stack != null
+                && inv.insert(slot, new cam72cam.mod.item.ItemStack(stack), TransferContext.SIMULATE).getCount() != stack.stackSize;
     }
 
     @Override
     public int fill(ForgeDirection from, FluidStack resource, boolean doFill) {
-        return getTank(Facing.from(from)) == null ? 0 : getTank(Facing.from(from)).fill(new cam72cam.mod.fluid.FluidStack(resource), !doFill);
+        return getTank(Facing.from(from)) == null ? 0 : getTank(Facing.from(from)).fill(new cam72cam.mod.fluid.FluidStack(resource), TransferContext.of(!doFill));
     }
 
     @Override
     public FluidStack drain(ForgeDirection from, FluidStack resource, boolean doDrain) {
-        return getTank(Facing.from(from)) == null ? null : getTank(Facing.from(from)).drain(new cam72cam.mod.fluid.FluidStack(resource), !doDrain).internal;
+        return getTank(Facing.from(from)) == null
+               ? null
+               : getTank(Facing.from(from)).drain(new cam72cam.mod.fluid.FluidStack(resource), TransferContext.of(!doDrain)).internal;
     }
 
     @Override
@@ -469,7 +473,8 @@ public class TileEntity extends net.minecraft.tileentity.TileEntity implements I
         if (target.getContents().internal == null) {
             return null;
         }
-        return target.drain(new cam72cam.mod.fluid.FluidStack(new FluidStack(target.getContents().internal, maxDrain)), !doDrain).internal;
+        return target.drain(new cam72cam.mod.fluid.FluidStack(new FluidStack(target.getContents().internal, maxDrain)),
+                            TransferContext.of(!doDrain)).internal;
     }
 
     @Override
