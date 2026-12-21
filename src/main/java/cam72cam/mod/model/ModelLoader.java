@@ -1,12 +1,12 @@
-package cam72cam.mod.model.common;
+package cam72cam.mod.model;
 
 import cam72cam.mod.Config;
 import cam72cam.mod.ModCore;
-import cam72cam.mod.model.common.format.MQOParser;
-import cam72cam.mod.model.common.format.OBJParser;
-import cam72cam.mod.model.common.format.Parser;
-import cam72cam.mod.model.common.mesh.Model;
-import cam72cam.mod.model.common.util.ModelCache;
+import cam72cam.mod.model.format.MQOParser;
+import cam72cam.mod.model.format.OBJParser;
+import cam72cam.mod.model.format.Parser;
+import cam72cam.mod.model.mesh.Model;
+import cam72cam.mod.model.util.ModelCache;
 import cam72cam.mod.resource.Identifier;
 import org.apache.commons.io.FilenameUtils;
 

@@ -1,8 +1,8 @@
-package cam72cam.mod.model.common.format;
+package cam72cam.mod.model.format;
 
-import cam72cam.mod.model.common.material.Material;
-import cam72cam.mod.model.common.mesh.IModelBuilder;
-import cam72cam.mod.model.common.util.MalformedModelException;
+import cam72cam.mod.model.material.Material;
+import cam72cam.mod.model.mesh.IModelBuilder;
+import cam72cam.mod.model.util.MalformedModelException;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 

@@ -1,6 +1,6 @@
-package cam72cam.mod.model.common.format;
+package cam72cam.mod.model.format;
 
-import cam72cam.mod.model.common.mesh.IModelBuilder;
+import cam72cam.mod.model.mesh.IModelBuilder;
 
 import java.io.IOException;
 

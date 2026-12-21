@@ -1,12 +1,12 @@
-package cam72cam.mod.model.common.mesh;
+package cam72cam.mod.model.mesh;
 
 import cam72cam.mod.Config;
-import cam72cam.mod.model.common.material.Material;
-import cam72cam.mod.model.common.material.TextureRepacker;
-import cam72cam.mod.model.common.material.UVConverter;
-import cam72cam.mod.model.common.util.FaceUtils;
-import cam72cam.mod.model.common.util.Buffers;
-import cam72cam.mod.model.common.util.MalformedModelException;
+import cam72cam.mod.model.material.Material;
+import cam72cam.mod.model.material.TextureRepacker;
+import cam72cam.mod.model.material.UVConverter;
+import cam72cam.mod.model.util.FaceUtils;
+import cam72cam.mod.model.util.Buffers;
+import cam72cam.mod.model.util.MalformedModelException;
 import cam72cam.mod.resource.Identifier;
 import cam72cam.mod.serialization.ResourceCache;
 import it.unimi.dsi.fastutil.ints.*;

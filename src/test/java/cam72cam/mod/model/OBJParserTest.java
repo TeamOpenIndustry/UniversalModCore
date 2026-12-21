@@ -1,9 +1,9 @@
-package cam72cam.mod.model.common;
+package cam72cam.mod.model;
 
-import cam72cam.mod.model.common.mesh.Model;
-import cam72cam.mod.model.common.mesh.ModelGroup;
-import cam72cam.mod.model.common.mesh.VAOLayout;
-import cam72cam.mod.model.common.util.MalformedModelException;
+import cam72cam.mod.model.mesh.Model;
+import cam72cam.mod.model.mesh.ModelGroup;
+import cam72cam.mod.model.mesh.VAOLayout;
+import cam72cam.mod.model.util.MalformedModelException;
 import cam72cam.mod.resource.Identifier;
 import org.apache.commons.io.FileUtils;
 import org.junit.Assert;

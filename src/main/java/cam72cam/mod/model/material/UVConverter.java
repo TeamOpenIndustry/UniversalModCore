@@ -1,4 +1,4 @@
-package cam72cam.mod.model.common.material;
+package cam72cam.mod.model.material;
 
 public class UVConverter {
     private final int x;

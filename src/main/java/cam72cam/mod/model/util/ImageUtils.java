@@ -1,6 +1,6 @@
-package cam72cam.mod.model.common.util;
+package cam72cam.mod.model.util;
 
-import cam72cam.mod.model.common.material.Material;
+import cam72cam.mod.model.material.Material;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.awt.*;

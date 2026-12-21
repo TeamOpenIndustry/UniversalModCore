@@ -1,10 +1,10 @@
-package cam72cam.mod.model.common.material;
+package cam72cam.mod.model.material;
 
 import cam72cam.mod.Config;
 import cam72cam.mod.ModCore;
-import cam72cam.mod.model.common.mesh.IModelBuilder;
-import cam72cam.mod.model.common.util.ImageUtils;
-import cam72cam.mod.model.common.util.MalformedModelException;
+import cam72cam.mod.model.mesh.IModelBuilder;
+import cam72cam.mod.model.util.ImageUtils;
+import cam72cam.mod.model.util.MalformedModelException;
 import cam72cam.mod.resource.Identifier;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.tuple.Pair;

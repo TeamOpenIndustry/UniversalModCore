@@ -1,4 +1,4 @@
-package cam72cam.mod.model.common.mesh;
+package cam72cam.mod.model.mesh;
 
 import cam72cam.mod.serialization.TagCompound;
 import org.lwjgl.opengl.GL11;

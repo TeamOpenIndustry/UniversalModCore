@@ -1,10 +1,10 @@
-package cam72cam.mod.model.common.util;
+package cam72cam.mod.model.util;
 
 import cam72cam.mod.Config;
 import cam72cam.mod.ModCore;
-import cam72cam.mod.model.common.format.Parser;
-import cam72cam.mod.model.common.material.TextureRepacker;
-import cam72cam.mod.model.common.mesh.*;
+import cam72cam.mod.model.format.Parser;
+import cam72cam.mod.model.material.TextureRepacker;
+import cam72cam.mod.model.mesh.*;
 import cam72cam.mod.render.common.CachedTexture;
 import cam72cam.mod.resource.Identifier;
 import cam72cam.mod.serialization.ResourceCache;
@@ -20,7 +20,7 @@ import java.util.*;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-import static cam72cam.mod.model.common.util.ImageUtils.*;
+import static cam72cam.mod.model.util.ImageUtils.*;
 
 /**
  * Helper class to load a model from cache, or rebuild the cache if invalid<br>

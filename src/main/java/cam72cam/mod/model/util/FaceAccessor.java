@@ -1,10 +1,10 @@
-package cam72cam.mod.model.common.util;
+package cam72cam.mod.model.util;
 
 import cam72cam.mod.math.Vec3d;
-import cam72cam.mod.model.common.mesh.Face;
-import cam72cam.mod.model.common.mesh.Model;
-import cam72cam.mod.model.common.mesh.ModelGroup;
-import cam72cam.mod.model.common.mesh.VAOLayout;
+import cam72cam.mod.model.mesh.Face;
+import cam72cam.mod.model.mesh.Model;
+import cam72cam.mod.model.mesh.ModelGroup;
+import cam72cam.mod.model.mesh.VAOLayout;
 import cam72cam.mod.math.Vec2f;
 
 import javax.annotation.Nonnull;
@@ -13,7 +13,7 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 /**
- * A {@link cam72cam.mod.model.common.mesh.Model} API wrapper, making accessing geometry completely separated from backend.
+ * A {@link cam72cam.mod.model.mesh.Model} API wrapper, making accessing geometry completely separated from backend.
  */
 public class FaceAccessor implements Iterable<FaceAccessor> {
     private final Model model;

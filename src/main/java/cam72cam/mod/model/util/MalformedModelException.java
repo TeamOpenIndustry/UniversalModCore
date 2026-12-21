@@ -1,4 +1,4 @@
-package cam72cam.mod.model.common.util;
+package cam72cam.mod.model.util;
 
 public class MalformedModelException extends RuntimeException {
     public MalformedModelException(String message) {

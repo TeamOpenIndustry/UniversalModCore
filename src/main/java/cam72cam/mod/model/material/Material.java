@@ -1,7 +1,7 @@
-package cam72cam.mod.model.common.material;
+package cam72cam.mod.model.material;
 
 import cam72cam.mod.ModCore;
-import cam72cam.mod.model.common.mesh.IModelBuilder;
+import cam72cam.mod.model.mesh.IModelBuilder;
 import cam72cam.mod.resource.Identifier;
 import org.apache.commons.io.FilenameUtils;
 

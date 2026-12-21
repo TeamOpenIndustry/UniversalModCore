@@ -1,4 +1,4 @@
-package cam72cam.mod.model.common.util;
+package cam72cam.mod.model.util;
 
 import cam72cam.mod.ModCore;
 import it.unimi.dsi.fastutil.ints.IntArrayList;

@@ -1,8 +1,8 @@
-package cam72cam.mod.model.common.mesh;
+package cam72cam.mod.model.mesh;
 
 import cam72cam.mod.entity.boundingbox.IBoundingBox;
 import cam72cam.mod.math.Vec3d;
-import cam72cam.mod.model.common.util.FaceAccessor;
+import cam72cam.mod.model.util.FaceAccessor;
 import cam72cam.mod.math.Vec2f;
 
 /**

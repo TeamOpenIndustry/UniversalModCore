@@ -1,4 +1,4 @@
-package cam72cam.mod.model.common.util;
+package cam72cam.mod.model.util;
 
 public class Buffers {
     public static class FloatBuffer {

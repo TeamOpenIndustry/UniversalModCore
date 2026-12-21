@@ -1,7 +1,7 @@
 package cam72cam.mod.render.common;
 
 import cam72cam.mod.Config;
-import cam72cam.mod.model.common.mesh.Model;
+import cam72cam.mod.model.mesh.Model;
 import cam72cam.mod.render.opengl.CustomTexture;
 import cam72cam.mod.render.opengl.RenderState;
 import cam72cam.mod.render.opengl.Texture;

@@ -1,8 +1,8 @@
-package cam72cam.mod.model.common.mesh;
+package cam72cam.mod.model.mesh;
 
 import cam72cam.mod.math.Vec3d;
-import cam72cam.mod.model.common.ModelLoader;
-import cam72cam.mod.model.common.util.FaceAccessor;
+import cam72cam.mod.model.ModelLoader;
+import cam72cam.mod.model.util.FaceAccessor;
 import cam72cam.mod.render.common.ModelRenderer;
 import cam72cam.mod.render.common.CachedTexture;
 import cam72cam.mod.resource.Identifier;

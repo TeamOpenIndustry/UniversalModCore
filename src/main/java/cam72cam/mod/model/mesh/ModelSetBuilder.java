@@ -1,6 +1,6 @@
-package cam72cam.mod.model.common.mesh;
+package cam72cam.mod.model.mesh;
 
-import cam72cam.mod.model.common.util.VertexBuffer;
+import cam72cam.mod.model.util.VertexBuffer;
 import cam72cam.mod.render.common.ModelRenderer;
 import cam72cam.mod.render.opengl.VBO;
 import cam72cam.mod.resource.Identifier;

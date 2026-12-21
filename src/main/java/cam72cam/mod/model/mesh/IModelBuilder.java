@@ -1,6 +1,6 @@
-package cam72cam.mod.model.common.mesh;
+package cam72cam.mod.model.mesh;
 
-import cam72cam.mod.model.common.material.Material;
+import cam72cam.mod.model.material.Material;
 import cam72cam.mod.resource.Identifier;
 
 import java.io.IOException;
