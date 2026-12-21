@@ -29,7 +29,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
@@ -42,20 +41,14 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.model.data.ModelData;
 import net.neoforged.neoforge.model.data.ModelProperty;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ItemStackResourceHandler;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
-import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -355,43 +348,49 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
         if (target == null) {
             return null;
         }
-        return new ItemStackResourceHandler() {
+        return new ResourceHandler<>() {
             @Override
-            public int getSlots() {
+            public int size() {
                 return target.getSlotCount();
             }
 
             @Override
-            public void setStackInSlot(int slot, @Nonnull ItemStack stack) {
-                target.set(slot, new cam72cam.mod.item.ItemStack(stack));
-            }
-
-            @Nonnull
-            @Override
-            public ItemStack getStackInSlot(int slot) {
-                return target.get(slot).internal();
-            }
-
-            @Nonnull
-            @Override
-            public ItemStack insertItem(int slot, @Nonnull ItemStack stack, boolean simulate) {
-                return target.insert(slot, new cam72cam.mod.item.ItemStack(stack), TransferContext.of(simulate)).internal();
-            }
-
-            @Nonnull
-            @Override
-            public ItemStack extractItem(int slot, int amount, boolean simulate) {
-                return target.extract(slot, amount, TransferContext.of(simulate)).internal();
+            public ItemResource getResource(int index) {
+                return ItemResource.of(target.get(index).internal());
             }
 
             @Override
-            public int getSlotLimit(int slot) {
-                return target.getLimit(slot);
+            public long getAmountAsLong(int index) {
+                return target.get(index).getCount();
             }
 
             @Override
-            public boolean isItemValid(int slot, @Nonnull ItemStack stack) {
-                return true; //TODO 1.14.4
+            public long getCapacityAsLong(int index, ItemResource resource) {
+                return target.getLimit(index);
+            }
+
+            @Override
+            public boolean isValid(int index, ItemResource resource) {
+                // IInventory has no separate validity check; insert performs the real validation.
+                return true;
+            }
+
+            @Override
+            public int insert(int index, ItemResource resource, int amount, TransactionContext transaction) {
+                if (resource.isEmpty() || amount <= 0) {
+                    return 0;
+                }
+                cam72cam.mod.item.ItemStack remainder =
+                        target.insert(index, new cam72cam.mod.item.ItemStack(resource.toStack(amount)), TransferContext.of(transaction));
+                return amount - remainder.getCount();
+            }
+
+            @Override
+            public int extract(int index, ItemResource resource, int amount, TransactionContext transaction) {
+                if (resource.isEmpty() || amount <= 0 || !getResource(index).equals(resource)) {
+                    return 0;
+                }
+                return target.extract(index, amount, TransferContext.of(transaction)).getCount();
             }
         };
     }
@@ -401,47 +400,49 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
         if (target == null) {
             return null;
         }
-        return new FluidStacksResourceHandler() {
+        return new ResourceHandler<>() {
             @Override
-            public int getTanks() {
+            public int size() {
                 return 1;
             }
 
-            @Nonnull
             @Override
-            public FluidStack getFluidInTank(int tank) {
-                return target.getContents().internal;
+            public FluidResource getResource(int index) {
+                net.neoforged.neoforge.fluids.FluidStack contents = target.getContents().internal;
+                return contents == null ? FluidResource.EMPTY : FluidResource.of(contents);
             }
 
             @Override
-            public int getTankCapacity(int tank) {
-                return target.getCapacity();
+            public long getAmountAsLong(int index) {
+                return target.getContents().getAmount();
             }
 
             @Override
-            public boolean isFluidValid(int tank, @Nonnull FluidStack stack) {
-                return target.allows(Fluid.getFluid(stack.getFluid()));
+            public long getCapacityAsLong(int index, FluidResource resource) {
+                return resource.isEmpty() || isValid(index, resource) ? target.getCapacity() : 0;
             }
 
             @Override
-            public int fill(FluidStack resource, FluidAction action) {
-                return target.fill(new cam72cam.mod.fluid.FluidStack(resource), TransferContext.of(action));
+            public boolean isValid(int index, FluidResource resource) {
+                return target.allows(Fluid.getFluid(resource.getFluid()));
             }
 
-            @Nonnull
             @Override
-            public FluidStack drain(FluidStack resource, FluidAction action) {
-                return target.drain(new cam72cam.mod.fluid.FluidStack(resource), TransferContext.of(action)).internal;
-            }
-
-            @Nonnull
-            @Override
-            public FluidStack drain(int maxDrain, FluidAction action) {
-                if (target.getContents().internal.isEmpty()) {
-                    return FluidStack.EMPTY;
+            public int insert(int index, FluidResource resource, int amount, TransactionContext transaction) {
+                if (resource.isEmpty() || amount <= 0) {
+                    return 0;
                 }
-                return target.drain(new cam72cam.mod.fluid.FluidStack(new FluidStack(target.getContents().internal.getFluid(), maxDrain)),
-                                    TransferContext.of(action)).internal;
+                return target.fill(new cam72cam.mod.fluid.FluidStack(resource.toStack(amount)),
+                                   TransferContext.of(transaction));
+            }
+
+            @Override
+            public int extract(int index, FluidResource resource, int amount, TransactionContext transaction) {
+                if (resource.isEmpty() || amount <= 0) {
+                    return 0;
+                }
+                return target.drain(new cam72cam.mod.fluid.FluidStack(resource.toStack(amount)),
+                                    TransferContext.of(transaction)).getAmount();
             }
         };
     }
@@ -453,33 +454,23 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
         }
         return new EnergyHandler() {
             @Override
-            public int receiveEnergy(int maxReceive, boolean simulate) {
-                return target.receive(maxReceive, TransferContext.of(simulate));
-            }
-
-                @Override
-                public int extractEnergy(int maxExtract, boolean simulate) {
-                    return target.extract(maxExtract, TransferContext.of(simulate));
-                }
-
-            @Override
-            public int getEnergyStored() {
+            public long getAmountAsLong() {
                 return target.getCurrent();
             }
 
             @Override
-            public int getMaxEnergyStored() {
+            public long getCapacityAsLong() {
                 return target.getMax();
             }
 
             @Override
-            public boolean canExtract() {
-                return true;
+            public int insert(int amount, TransactionContext transaction) {
+                return amount > 0 ? target.receive(amount, TransferContext.of(transaction)) : 0;
             }
 
             @Override
-            public boolean canReceive() {
-                return true;
+            public int extract(int amount, TransactionContext transaction) {
+                return amount > 0 ? target.extract(amount, TransferContext.of(transaction)) : 0;
             }
         };
     }

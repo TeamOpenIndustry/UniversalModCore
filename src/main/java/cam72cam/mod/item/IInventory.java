@@ -4,7 +4,6 @@ import cam72cam.mod.resource.TransferContext;
 import net.minecraft.world.entity.player.Inventory;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jetbrains.annotations.ApiStatus;
 
 public interface IInventory {
@@ -28,12 +27,9 @@ public interface IInventory {
 
             @Override
             public ItemStack insert(int slot, ItemStack stack, TransferContext context) {
-                int count = 0;
-                try (Transaction tx = context.open()) {
-                    count = inv.insert(slot, ItemResource.of(stack.internal()), stack.getCount(), tx);
-                }
+                int count = context.withContext(tx -> inv.insert(slot, ItemResource.of(stack.internal()), stack.getCount(), tx));
                 ItemStack copied = stack.copy();
-                copied.setCount(count);
+                copied.setCount(stack.getCount() - count);
                 return copied;
             }
 
@@ -43,10 +39,7 @@ public interface IInventory {
                 if (resource.isEmpty()) {
                     return ItemStack.EMPTY;
                 }
-                int count = 0;
-                try (Transaction tx = context.open()) {
-                    count = inv.extract(slot, resource, amount, tx);
-                }
+                int count = context.withContext(tx -> inv.extract(slot, resource, amount, tx));
                 return new ItemStack(resource.toStack(count));
             }
 

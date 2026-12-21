@@ -7,13 +7,14 @@ import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * Defines the action and context when transferring items, fluid and energy
  * <p>
  * External implementors are expected to pass instances of this class back to UMC instead of attempting to handle, as the logic differs vastly across versions
  */
-public class TransferContext implements AutoCloseable{
+public class TransferContext {
     /**
      * Do not commit the transaction
      * <p>
@@ -48,27 +49,28 @@ public class TransferContext implements AutoCloseable{
         return new TransferContext(false,  context);
     }
 
-    private static Transaction prev;
-
     @ApiStatus.Internal
-    public Transaction open() {
-        if (prev != null) {
-            throw new IllegalStateException("Recursed transfer is not supported in UMC");
-        }
-
+    public <T> T withContext(Function<Transaction, T> action) {
+        Transaction tx = open();
         if (this.internal != null) {
-            prev = Transaction.open(this.internal);
+            return action.apply(tx);
         }
-        prev = Transaction.openRoot();
-        return prev;
+        try {
+            T result = action.apply(tx);
+            if (!this.simulate) {
+                tx.commit();
+            }
+            return result;
+        } finally {
+            tx.close();
+        }
     }
 
     @ApiStatus.Internal
-    public void close() {
-        Objects.requireNonNull(prev, "Must call open and close in pairs");
-        if (!this.simulate) {
-            prev.commit();
+    private Transaction open() {
+        if (this.internal != null) {
+            return (Transaction) this.internal;
         }
-        prev.close();
+        return Transaction.openRoot();
     }
 }

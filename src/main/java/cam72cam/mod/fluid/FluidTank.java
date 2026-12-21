@@ -10,7 +10,6 @@ import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import cam72cam.mod.resource.TransferContext;
-import cam72cam.mod.serialization.*;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
@@ -92,9 +91,8 @@ public class FluidTank implements ITank {
         if (!allows(fluid.getFluid())) {
             return 0;
         }
-        try (Transaction tx = context.open()) {
-            return internal.insert(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx);
-        }
+        return context.withContext(tx ->
+                internal.insert(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx));
     }
 
     @Override
@@ -102,10 +100,8 @@ public class FluidTank implements ITank {
         if (!allows(fluid.getFluid())) {
             return new FluidStack(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
         }
-        int cnt;
-        try (Transaction tx = context.open()) {
-            cnt = internal.extract(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx);
-        }
+        int cnt = context.withContext(tx ->
+                internal.extract(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx));
         return new FluidStack(fluid.internal.copyWithAmount(cnt));
     }
 

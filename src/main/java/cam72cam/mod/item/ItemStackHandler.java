@@ -10,7 +10,6 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -93,33 +92,25 @@ public class ItemStackHandler implements IInventory {
 
     @Override
     public ItemStack insert(int slot, ItemStack source, TransferContext context) {
-        ItemResource resource = internal.getResource(slot);
-        int cnt = source.getCount();
-        try (Transaction tx = context.open()) {
-            cnt -= internal.insert(slot, ItemResource.of(source.internal()), cnt, tx);
-            if (!context.simulate) tx.commit();
-        }
-        return new ItemStack(resource.toStack(cnt));
+        ItemResource resource = ItemResource.of(source.internal());
+        int amount = source.getCount();
+        int inserted = context.withContext(tx -> internal.insert(slot, resource, amount, tx));
+        return new ItemStack(resource.toStack(amount - inserted));
     }
 
     /** Don't call this method unless you know what you're doing! */
     @ApiStatus.AvailableSince("1.3.2")
     public ItemStack insertUnchecked(int slot, ItemStack stack, TransferContext context) {
-        ItemResource resource = internal.getResource(slot);
-        int cnt = stack.getCount();
-        try (Transaction tx = context.open()) {
-            cnt -= internal.insertUnchecked(slot, ItemResource.of(stack.internal()), cnt, tx);
-        }
-        return new ItemStack(resource.toStack(cnt));
+        ItemResource resource = ItemResource.of(stack.internal());
+        int amount = stack.getCount();
+        int inserted = context.withContext(tx -> internal.insertUnchecked(slot, resource, amount, tx));
+        return new ItemStack(resource.toStack(amount - inserted));
     }
 
     @Override
     public ItemStack extract(int slot, int amount, TransferContext context) {
         ItemResource resource = internal.getResource(slot);
-        int cnt;
-        try (Transaction tx = context.open()) {
-            cnt = internal.extract(resource, amount, tx);
-        }
+        int cnt = context.withContext(tx -> internal.extract(resource, amount, tx));
         return new ItemStack(resource.toStack(cnt));
     }
 

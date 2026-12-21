@@ -2,7 +2,6 @@ package cam72cam.mod.energy;
 
 import cam72cam.mod.resource.TransferContext;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jetbrains.annotations.ApiStatus;
 
 public interface IEnergy {
@@ -11,16 +10,12 @@ public interface IEnergy {
         return new IEnergy() {
             @Override
             public int receive(int desired, TransferContext context) {
-                try (Transaction tx = context.open()) {
-                    return internal.insert(desired, tx);
-                }
+                return context.withContext(tx -> internal.insert(desired, tx));
             }
 
             @Override
             public int extract(int desired, TransferContext context) {
-                try (Transaction tx = context.open()) {
-                    return internal.extract(desired, tx);
-                }
+                return context.withContext(tx -> internal.extract(desired, tx));
             }
 
             @Override

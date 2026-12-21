@@ -7,7 +7,6 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;
@@ -49,32 +48,21 @@ public interface ITank {
             @Override
             public int fill(FluidStack fluid, TransferContext context) {
                 net.minecraft.world.item.ItemStack copied = inputCopy.copy().internal();
-                ResourceHandler<FluidResource> temp = ItemAccess.forStack(copied).getCapability(
-                        Capabilities.Fluid.ITEM);
-                try (Transaction tx = TransferContext.EXECUTE.open()) {
-                    temp.insert(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx);
-                }
+                ResourceHandler<FluidResource> temp = ItemAccess.forStack(copied).getCapability(Capabilities.Fluid.ITEM);
+                TransferContext.EXECUTE.withContext(tx -> temp.insert(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx));
                 onUpdate.accept(new ItemStack(copied));
 
-                try (Transaction tx = context.open()) {
-                    return handler.insert(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx);
-                }
+                return context.withContext(tx -> handler.insert(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx));
             }
 
             @Override
             public FluidStack drain(FluidStack fluid, TransferContext context) {
                 net.minecraft.world.item.ItemStack copied = inputCopy.copy().internal();
-                ResourceHandler<FluidResource> temp = ItemAccess.forStack(copied).getCapability(
-                        Capabilities.Fluid.ITEM);
-                try (Transaction tx = TransferContext.EXECUTE.open()) {
-                    temp.extract(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx);
-                }
+                ResourceHandler<FluidResource> temp = ItemAccess.forStack(copied).getCapability(Capabilities.Fluid.ITEM);
+                TransferContext.EXECUTE.withContext(tx -> temp.extract(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx));
                 onUpdate.accept(new ItemStack(copied));
 
-                int cnt;
-                try (Transaction tx = context.open()) {
-                    cnt = handler.extract(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx);
-                }
+                int cnt = context.withContext(tx -> handler.extract(0, FluidResource.of(fluid.internal), fluid.getAmount(), tx));
                 return new FluidStack(fluid.internal.copyWithAmount(cnt));
             }
         };
@@ -103,19 +91,14 @@ public interface ITank {
             public int fill(FluidStack fluid, TransferContext context) {
                 // BUG: This is a pretty fundamental problem with how forge's fluid API works.
                 // IFluidHandler should really expose a list of distinct tanks
-                try (Transaction tx = context.open()) {
-                    return internal.insert(i, FluidResource.of(fluid.internal), fluid.getAmount(), tx);
-                }
+                return context.withContext(tx -> internal.insert(i, FluidResource.of(fluid.internal), fluid.getAmount(), tx));
             }
 
             @Override
             public FluidStack drain(FluidStack fluid, TransferContext context) {
                 // BUG: This is a pretty fundamental problem with how forge's fluid API works.
                 // IFluidHandler should really expose a list of distinct tanks
-                int cnt;
-                try (Transaction tx = context.open()) {
-                    cnt = internal.extract(i, FluidResource.of(fluid.internal), fluid.getAmount(), tx);
-                }
+                int cnt = context.withContext(tx -> internal.extract(i, FluidResource.of(fluid.internal), fluid.getAmount(), tx));
                 return new FluidStack(fluid.internal.copyWithAmount(cnt));
             }
         }).collect(Collectors.toList());

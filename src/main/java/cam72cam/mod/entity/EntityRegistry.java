@@ -99,7 +99,7 @@ public class EntityRegistry {
             }
         });
         CommonEvents.World.UNLOAD.subscribe(w -> {
-            if (w.isClientSide) {
+            if (w.isClientSide()) {
                 // Cleanup client side since mc does not call setDead client side...
                 // See ClientEvents registration for related crap
                 Iterable<net.minecraft.world.entity.Entity> iter = ((ClientLevel) w).entitiesForRendering();
