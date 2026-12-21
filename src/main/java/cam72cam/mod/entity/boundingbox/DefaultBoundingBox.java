@@ -4,8 +4,13 @@ import cam72cam.mod.math.Vec3d;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.RayTraceResult;
 
+import java.util.Collection;
 import java.util.Collections;
+import java.util.Optional;
 
 /** Default implementation of IBoundingBox, do not use directly! */
 public class DefaultBoundingBox implements IBoundingBox {
@@ -94,10 +99,10 @@ public class DefaultBoundingBox implements IBoundingBox {
     }
 
     @Override
-    public boolean intersectsSegment(Vec3d startVec, Vec3d endVec) {
-        BlockHitResult result = AABB.clip(Collections.singleton(internal),
-                                          startVec.internal(), endVec.internal(), BlockPos.ZERO);
-        return result != null;
+    public Optional<Vec3d> intersectsSegment(Vec3d startVec, Vec3d endVec) {
+        Collection<AABB> single = Collections.singleton(internal);
+        BlockHitResult result = AABB.clip(single, startVec.internal(), endVec.internal(), BlockPos.ZERO);
+        return result == null ? Optional.empty() : Optional.of(new Vec3d(result.getLocation()));
     }
 
     @Override
