@@ -6,6 +6,8 @@ import cam72cam.mod.serialization.TagMapped;
 import cam72cam.mod.serialization.TagMapper;
 import cam72cam.mod.util.RegistryUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
+import cam72cam.mod.resource.TransferContext;
+import cam72cam.mod.serialization.*;
 
 import java.util.HashSet;
 import java.util.List;
@@ -77,19 +79,19 @@ public class FluidTank implements ITank {
     }
 
     @Override
-    public int fill(FluidStack fluidStack, boolean simulate) {
-        if (!allows(fluidStack.getFluid())) {
+    public int fill(FluidStack fluid, TransferContext context) {
+        if (!allows(fluid.getFluid())) {
             return 0;
         }
-        return internal.fill(fluidStack.internal, simulate ? FluidAction.SIMULATE : FluidAction.EXECUTE);
+        return internal.fill(fluid.internal, context.toFluidAction());
     }
 
     @Override
-    public FluidStack drain(FluidStack fluidStack, boolean simulate) {
-        if (!allows(fluidStack.getFluid())) {
+    public FluidStack drain(FluidStack fluid, TransferContext context) {
+        if (!allows(fluid.getFluid())) {
             return new FluidStack(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
         }
-        return new FluidStack(internal.drain(fluidStack.internal, simulate ? FluidAction.SIMULATE : FluidAction.EXECUTE));
+        return new FluidStack(internal.drain(fluid.internal, context.toFluidAction()));
     }
 
     public TagCompound write(TagCompound tag) {

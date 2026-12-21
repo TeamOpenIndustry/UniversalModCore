@@ -12,6 +12,7 @@ import cam72cam.mod.fluid.ITank;
 import cam72cam.mod.item.IInventory;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.resource.Identifier;
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.SerializationException;
 import cam72cam.mod.serialization.TagCompound;
 import cam72cam.mod.serialization.TagSerializer;
@@ -437,13 +438,13 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
 
             @Override
             public int fill(FluidStack resource, FluidAction action) {
-                return target.fill(new cam72cam.mod.fluid.FluidStack(resource), action.simulate());
+                return target.fill(new cam72cam.mod.fluid.FluidStack(resource), TransferContext.of(action));
             }
 
             @Nonnull
             @Override
             public FluidStack drain(FluidStack resource, FluidAction action) {
-                return target.drain(new cam72cam.mod.fluid.FluidStack(resource), action.simulate()).internal;
+                return target.drain(new cam72cam.mod.fluid.FluidStack(resource), TransferContext.of(action)).internal;
             }
 
             @Nonnull
@@ -452,7 +453,8 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
                 if (target.getContents().internal.isEmpty()) {
                     return FluidStack.EMPTY;
                 }
-                return target.drain(new cam72cam.mod.fluid.FluidStack(new FluidStack(target.getContents().internal.getFluid(), maxDrain)), action.simulate()).internal;
+                return target.drain(new cam72cam.mod.fluid.FluidStack(new FluidStack(target.getContents().internal.getFluid(), maxDrain)),
+                                    TransferContext.of(action)).internal;
             }
         };
     }
@@ -465,13 +467,13 @@ public class TileEntity extends net.minecraft.world.level.block.entity.BlockEnti
         return new IEnergyStorage() {
             @Override
             public int receiveEnergy(int maxReceive, boolean simulate) {
-                return target.receive(maxReceive, simulate);
+                return target.receive(maxReceive, TransferContext.of(simulate));
             }
 
-            @Override
-            public int extractEnergy(int maxExtract, boolean simulate) {
-                return target.extract(maxExtract, simulate);
-            }
+                @Override
+                public int extractEnergy(int maxExtract, boolean simulate) {
+                    return target.extract(maxExtract, TransferContext.of(simulate));
+                }
 
             @Override
             public int getEnergyStored() {
