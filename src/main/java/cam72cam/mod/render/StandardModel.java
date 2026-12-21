@@ -10,15 +10,17 @@ import cam72cam.mod.resource.Identifier;
 import cam72cam.mod.util.With;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockRotatedPillar;
+import net.minecraft.block.BlockSlab;
+import net.minecraft.block.BlockStairs;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.IBlockAccess;
+import net.minecraft.util.IIcon;
 import net.minecraftforge.client.IItemRenderer;
 import net.minecraftforge.client.MinecraftForgeClient;
-import org.apache.commons.lang3.tuple.Pair;
 import org.lwjgl.opengl.GL11;
 import util.Matrix4;
 
@@ -35,27 +37,27 @@ public class StandardModel {
         int x;
         int y;
         int z;
+        boolean preview;
 
-        public RenderInfo(IBlockAccess world, int x, int y, int z) {
+        public RenderInfo(IBlockAccess world, int x, int y, int z, boolean preview) {
             this.world = world;
             this.x = x;
             this.y = y;
             this.z = z;
+            this.preview = preview;
         }
     }
     private List<RenderFunction> custom = new ArrayList<>();
 
-    private RenderBlocks renderBlocks = new RenderBlocks();
-
-    /** Hacky way to turn an item into a blockstate, probably has some weird edge cases */
-    private static Pair<Block, Integer> itemToBlockState(cam72cam.mod.item.ItemStack stack) {
-        Block block = Block.getBlockFromItem(stack.internal.getItem());
-        int meta = stack.internal.getMetadata();
-        if (block instanceof BlockRotatedPillar) {
-            meta = 2;
+    // The world contains a rail tile (or air in the preview), not the selected block.
+    private Integer itemMeta;
+    private final RenderBlocks renderBlocks = new RenderBlocks() {
+        @Override
+        public IIcon getBlockIcon(Block block, IBlockAccess world, int x, int y, int z, int side) {
+            return itemMeta == null ? super.getBlockIcon(block, world, x, y, z, side)
+                    : getBlockIconFromSideAndMetadata(block, side, itemMeta);
         }
-        return Pair.of(block, meta);
-    }
+    };
 
     /** Add a block with a solid color */
     public StandardModel addColorBlock(Color color, Matrix4 transform) {
@@ -88,19 +90,28 @@ public class StandardModel {
         }
         Vec3d bmin = matrix4.apply(new Vec3d(0, 0, 0));
         Vec3d bmax = matrix4.apply(new Vec3d(1, 1, 1));
-        models.add((pt) -> {
-            Block block = Block.getBlockFromItem(stack.internal.getItem());
-            if (block != null) {
-                // Special renderers don't necessarily draw a box. Leave them on their native path.
-                if (plane != null && block.getRenderType() == 0) {
-                    CutBlockRenderer.render(block, stack.internal.getMetadata(), pt.world, pt.x, pt.y, pt.z, bmin, bmax, plane);
-                    return;
-                }
-                renderBlocks.blockAccess = pt.world;
-                renderBlocks.setRenderBounds(bmin.x, bmin.y, bmin.z, bmax.x, bmax.y, bmax.z);
-                renderBlocks.lockBlockBounds = true;
+        Block block = Block.getBlockFromItem(stack.internal.getItem());
+        if (block == null || block == Blocks.air) return this;
+        int meta = stack.internal.getMetadata();
+        boolean box = block.getRenderType() == 0 || block instanceof BlockRotatedPillar;
+        boolean shaped = block instanceof BlockStairs || block instanceof BlockSlab;
+        CutBlockRenderer mesh = box || shaped ? new CutBlockRenderer(block, meta, bmin, bmax, plane) : null;
+        models.add(pt -> {
+            if (mesh != null && (shaped || plane != null || pt.preview)) {
+                mesh.render(pt.world, pt.x, pt.y, pt.z);
+                return;
+            }
+            // Keep vanilla lighting for uncut blocks, and the native renderer for special models.
+            renderBlocks.blockAccess = pt.world;
+            renderBlocks.setRenderBounds(bmin.x, bmin.y, bmin.z, bmax.x, bmax.y, bmax.z);
+            renderBlocks.lockBlockBounds = true;
+            itemMeta = box ? meta : null;
+            try {
                 renderBlocks.renderBlockAllFaces(block, pt.x, pt.y, pt.z);
+            } finally {
                 renderBlocks.lockBlockBounds = false;
+                renderBlocks.blockAccess = null;
+                itemMeta = null;
             }
         });
         return this;
@@ -147,13 +158,17 @@ public class StandardModel {
         try (With ctx = RenderContext.apply(state.clone().texture(Texture.wrap(new Identifier(TextureMap.locationBlocksTexture))))) {
             GL11.glTranslated(0, -255, 0);
             Tessellator.instance.startDrawingQuads();
-            renderQuads(Minecraft.getMinecraft().theWorld, 0, 255, 0);
+            renderQuads(new RenderInfo(Minecraft.getMinecraft().theWorld, 0, 255, 0, true));
             Tessellator.instance.draw();
         }
     }
 
     public void renderQuads(IBlockAccess world, int x, int y, int z) {
-        models.forEach(a -> a.accept(new RenderInfo(world, x, y, z)));
+        renderQuads(new RenderInfo(world, x, y, z, false));
+    }
+
+    private void renderQuads(RenderInfo info) {
+        models.forEach(a -> a.accept(info));
     }
 
     /** Render the OpenGL parts directly

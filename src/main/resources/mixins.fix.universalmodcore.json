@@ -15,6 +15,7 @@
     "entity_tracking.EntityPlayerMPAccessor"
   ],
   "client": [
-    "entity_tracking.MixinWorldClient"
+    "entity_tracking.MixinWorldClient",
+    "gui.MixinGuiScreen"
   ]
 }

@@ -3,7 +3,6 @@ package cam72cam.mod.event;
 import cam72cam.mod.MinecraftClient;
 import cam72cam.mod.entity.EntityRegistry;
 import cam72cam.mod.entity.Player;
-import cam72cam.mod.gui.helpers.GUIHelpers;
 import cam72cam.mod.input.Mouse;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.render.EntityRenderer;
@@ -91,6 +90,51 @@ public class ClientEvents {
     public static final Event<Consumer<SoundLoadEvent>> SOUND_LOAD = new Event<>();
     public static final Event<Runnable> RELOAD = new Event<>();
 
+    // 1.7.10 has no Forge GuiScreenEvent.MouseInputEvent. Read edges while
+    // vanilla owns Mouse.next(), and coalesce motion to the actual draw rate.
+    private static final GuiMouse guiMouse = new GuiMouse();
+
+    public static boolean onGuiInput(net.minecraft.client.gui.GuiScreen screen) {
+        Minecraft mc = Minecraft.getMinecraft();
+        int button = org.lwjgl.input.Mouse.getEventButton();
+        int wheel = org.lwjgl.input.Mouse.getEventDWheel();
+        if ((button == -1 && wheel == 0) || screen != mc.currentScreen || !MinecraftClient.isReady()) return true;
+        int x = org.lwjgl.input.Mouse.getEventX() * screen.width / mc.displayWidth;
+        int y = screen.height - org.lwjgl.input.Mouse.getEventY() * screen.height / mc.displayHeight - 1;
+        return guiMouse.input(screen, x, y, button, org.lwjgl.input.Mouse.getEventButtonState(), wheel);
+    }
+
+    static final class GuiMouse {
+        private int lastX, lastY;
+        private java.lang.ref.WeakReference<Object> lastScreen = new java.lang.ref.WeakReference<>(null);
+
+        void move(Object screen, int x, int y) {
+            if (lastScreen.get() == screen && x == lastX && y == lastY) return;
+            if (lastScreen.get() != screen) lastScreen = new java.lang.ref.WeakReference<>(screen);
+            lastX = x;
+            lastY = y;
+            dispatch(new MouseGuiEvent(MouseAction.MOVE, x, y, -1, 0));
+        }
+
+        boolean input(Object screen, int x, int y, int button, boolean down, int wheel) {
+            // A press, drag and release can all arrive before the next frame.
+            move(screen, x, y);
+            boolean pass = true;
+            if (button != -1) {
+                pass = dispatch(new MouseGuiEvent(down ? MouseAction.CLICK : MouseAction.RELEASE, x, y, button, 0));
+            }
+            if (wheel != 0) {
+                double steps = Math.abs(wheel) >= 120 ? wheel / 120.0 : Math.signum(wheel);
+                pass &= dispatch(new MouseGuiEvent(MouseAction.SCROLL, x, y, -1, steps));
+            }
+            return pass;
+        }
+
+        private boolean dispatch(MouseGuiEvent event) {
+            return MOUSE_GUI.executeCancellable(handler -> handler.apply(event));
+        }
+    }
+
     public static class ClientEventBus {
         private static Vec3d dragPos = null;
         public ClientEventBus() {
@@ -105,34 +149,8 @@ public class ClientEvents {
         }
 
         @SubscribeEvent
-        public void onGuiClick(TickEvent.ClientTickEvent event) {
-            if (event.phase != TickEvent.Phase.START) {
-                return;
-            }
-            int x = org.lwjgl.input.Mouse.getEventX() * GUIHelpers.getScreenWidth() / Minecraft.getMinecraft().displayWidth;
-            int y = org.lwjgl.input.Mouse.getEventY() * GUIHelpers.getScreenHeight() / Minecraft.getMinecraft().displayHeight;
-            int btn = org.lwjgl.input.Mouse.getEventButton();
-            MouseAction action;
-            if (org.lwjgl.input.Mouse.getEventButtonState()) {
-                // click
-                action = MouseAction.CLICK;
-            } else if (btn != -1) {
-                // release
-                action = MouseAction.RELEASE;
-            } else {
-                // move
-                action = MouseAction.MOVE;
-            }
-
-            double scroll = Math.signum(org.lwjgl.input.Mouse.getEventDWheel());
-            if (scroll != 0) {
-                action = MouseAction.SCROLL;
-            }
-
-            MouseGuiEvent mevt = new MouseGuiEvent(action, x, GUIHelpers.getScreenHeight() - y, btn, scroll);
-            if (!MOUSE_GUI.executeCancellable(h -> h.apply(mevt))) {
-                //event.setCanceled(true);
-            }
+        public void onGuiFrame(GuiScreenEvent.DrawScreenEvent.Pre event) {
+            if (MinecraftClient.isReady()) guiMouse.move(event.gui, event.mouseX, event.mouseY);
         }
 
         @SubscribeEvent
