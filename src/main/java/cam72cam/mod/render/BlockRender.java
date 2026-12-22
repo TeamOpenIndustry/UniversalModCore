@@ -139,7 +139,11 @@ public class BlockRender {
 
     public static <T extends BlockEntity> void register(BlockType block, Function<T, StandardModel> model, Class<T> cls) {
         renderers.put(((BlockTypeEntity)block).id, (te) -> model.apply(cls.cast(te)));
+        registerModelOnly(block, model, cls);
+    }
 
+    /** Register a baked block model without a block entity renderer. */
+    public static <T extends BlockEntity> void registerModelOnly(BlockType block, Function<T, StandardModel> model, Class<T> cls) {
         colors.add((blockColors) -> {
             blockColors.register((state, worldIn, pos, tintIndex) -> worldIn != null && pos != null ? BiomeColors.getAverageGrassColor(worldIn, pos) : GrassColor.get(0.5D, 1.0D), block.internal);
         });
@@ -151,7 +155,6 @@ public class BlockRender {
                     if (block instanceof BlockTypeEntity) {
                         TileEntity data = properties.get(TileEntity.TE_PROPERTY);
                         if (data == null || !cls.isInstance(data.instance())) {
-                            System.out.println(data);
                             return EMPTY;
                         }
                         StandardModel out = model.apply(cls.cast(data.instance()));

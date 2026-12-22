@@ -21,7 +21,6 @@ import net.neoforged.api.distmarker.OnlyIn;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -88,6 +87,19 @@ public class EntityRegistry {
         });
     }
 
+    public static EntityType<? extends ModdedEntity> typeFromId(String id) {
+        for (Map.Entry<Class<? extends CustomEntity>, EntityType<? extends ModdedEntity>> entry : registered.entrySet()) {
+            if (entry.getValue().builtInRegistryHolder().key().location().toString().equals(id)) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    public static Supplier<CustomEntity> getSupplierFromId(String id) {
+        return constructors.get(id);
+    }
+
     @OnlyIn(Dist.CLIENT)
     public static void registerClientEvents() {
         ClientEvents.TICK.subscribe(() -> {
@@ -104,7 +116,7 @@ public class EntityRegistry {
                 // Cleanup client side since mc does not call setDead client side...
                 // See ClientEvents registration for related crap
                 Iterable<net.minecraft.world.entity.Entity> iter = ((ClientLevel) w).entitiesForRendering();
-                // To avoid CME on altering backing collections
+                // remove() mutates the live entity lookup and can resize its backing table.
                 List<net.minecraft.world.entity.Entity> snapshot = new ArrayList<>();
                 iter.forEach(snapshot::add);
 

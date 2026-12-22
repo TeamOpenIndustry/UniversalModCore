@@ -5,12 +5,63 @@ import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.util.Facing;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.core.Direction;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class BakedQuadAdapter implements PrimitiveAdapter<BakedQuad, QuadTemplate> {
     private static final int STRIDE = DefaultVertexFormat.BLOCK.getVertexSize() / 4;
+
+    // Vanilla straight stairs omit the underside of the step but retain the full
+    // landing below it. Trim only that overlapping half, before any model transform.
+    public void trimStairTread(List<BakedQuad> quads, Direction rise, boolean upper) {
+        if (quads.size() != 11) return;
+        Direction tread = upper ? Direction.DOWN : Direction.UP;
+        for (int i = 0; i < quads.size(); i++) {
+            BakedQuad q = quads.get(i);
+            if (q.getDirection() != tread) continue;
+            Polygon face = toPolygon(q);
+            int corners = 0;
+            for (ClipVertex v : face.getVertices()) {
+                Vec3d p = v.pos;
+                if (Math.abs(p.y - .5) > 1e-6 || Math.abs(Math.abs(p.x - .5) - .5) > 1e-6
+                        || Math.abs(Math.abs(p.z - .5) - .5) > 1e-6) break;
+                corners |= 1 << ((p.x > .5 ? 1 : 0) + (p.z > .5 ? 2 : 0));
+            }
+            if (corners != 15) continue;
+            Plane edge = new Plane(new Vec3d(.5, .5, .5), new Vec3d(-rise.getStepX(), 0, -rise.getStepZ()));
+            quads.set(i, fromPrimitive(face.clip(edge).getPolygon(), q).getFirst());
+            return;
+        }
+    }
+
+    // Vanilla AO associates the four light samples with fixed vertex indices.
+    // Clipping and cap extraction preserve winding, not the first corner. Match
+    // the best cyclic rotation in face space without separating vertex attributes.
+    private static int firstCorner(List<ClipVertex> vertices, Direction face) {
+        if (vertices.get(2) == vertices.get(3)) return 0; // padded triangle
+        int first = 0;
+        double best = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < 4; i++) {
+            Vec3d a = vertices.get(i).pos, b = vertices.get((i + 2) & 3).pos;
+            double dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+            double score = switch (face) {
+                case UP -> -dx - dz;
+                case DOWN -> -dx + dz;
+                case NORTH -> dx + dy;
+                case SOUTH -> -dx + dy;
+                case WEST -> -dz + dy;
+                case EAST -> dz + dy;
+            };
+            if (score > best) {
+                best = score;
+                first = i;
+            }
+        }
+        return first;
+    }
 
     @Override
     public QuadTemplate createTemplate(List<BakedQuad> quads, Plane plane) {
@@ -95,12 +146,10 @@ public class BakedQuadAdapter implements PrimitiveAdapter<BakedQuad, QuadTemplat
             int[] data = primitive.getVertices().clone();
             List<ClipVertex> quadVerts = quad.getVertices();
 
-            writeVertex(data, 0, quadVerts.get(3)); // TODO: Seems only this order is right, do we need to keep order in polygon?
-            writeVertex(data, 1, quadVerts.get(0));
-            writeVertex(data, 2, quadVerts.get(1));
-            writeVertex(data, 3, quadVerts.get(2));
+            int first = firstCorner(quadVerts, primitive.getDirection());
+            for (int i = 0; i < 4; i++) writeVertex(data, i, quadVerts.get((first + i) & 3));
 
-            result.add(new BakedQuad(
+            result.add(new CutQuad(
                     data,
                     primitive.getTintIndex(),
                     primitive.getDirection(),
@@ -119,18 +168,18 @@ public class BakedQuadAdapter implements PrimitiveAdapter<BakedQuad, QuadTemplat
             return result;
         }
 
-        applyNormal(polygon, template.facing);
+        applyNormal(polygon, polygon.getNormal().scale(-1));
 
-        for (Polygon quad : polygon.convexToQuads()) {
+        // Reverse before splitting: triangle padding must stay at the end, so
+        // consumers using the first three vertices can still compute a normal.
+        List<ClipVertex> outward = new ArrayList<>(polygon.getVertices());
+        Collections.reverse(outward);
+        for (Polygon quad : new Polygon(outward, polygon.getNormal().scale(-1)).convexToQuads()) {
             int[] data = template.source.getVertices().clone();
-            List<ClipVertex> quadVerts = quad.getVertices();
+            int first = firstCorner(quad.getVertices(), template.facing.internal);
+            for (int i = 0; i < 4; i++) writeVertex(data, i, quad.getVertices().get((first + i) & 3));
 
-            writeVertex(data, 0, quadVerts.get(3));
-            writeVertex(data, 1, quadVerts.get(2));
-            writeVertex(data, 2, quadVerts.get(1));
-            writeVertex(data, 3, quadVerts.get(0));
-
-            result.add(new BakedQuad(
+            result.add(new CutQuad(
                     data,
                     template.source.getTintIndex(),
                     template.facing.internal,
@@ -142,10 +191,10 @@ public class BakedQuadAdapter implements PrimitiveAdapter<BakedQuad, QuadTemplat
         return result;
     }
 
-    private static void applyNormal(Polygon polygon, Facing facing) {
-        byte nx = (byte) (facing.getXMultiplier() * 127);
-        byte ny = (byte) (facing.getYMultiplier() * 127);
-        byte nz = (byte) (facing.getZMultiplier() * 127);
+    private static void applyNormal(Polygon polygon, Vec3d normal) {
+        byte nx = (byte) Math.round(normal.x * 127);
+        byte ny = (byte) Math.round(normal.y * 127);
+        byte nz = (byte) Math.round(normal.z * 127);
 
         for (ClipVertex vertex : polygon.getVertices()) {
             vertex.nx = nx;

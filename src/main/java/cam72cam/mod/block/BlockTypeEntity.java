@@ -47,6 +47,11 @@ public abstract class BlockTypeEntity extends BlockType {
     /** Supply your custom BlockEntity constructor here */
     protected abstract BlockEntity constructBlockEntity();
 
+    /** Whether this block needs a block entity ticker on the client. */
+    protected boolean ticksOnClient() {
+        return true;
+    }
+
     @Override
     public final boolean isRedstoneProvider() {
         return isRedstoneProvider;
@@ -171,6 +176,9 @@ public abstract class BlockTypeEntity extends BlockType {
         @Nullable
         @Override
         public <T extends net.minecraft.world.level.block.entity.BlockEntity> BlockEntityTicker<T> getTicker(Level p_154683_, BlockState p_154684_, BlockEntityType<T> p_154685_) {
+            if (p_154683_.isClientSide && !ticksOnClient()) {
+                return null;
+            }
             return p_154684_.getBlock() instanceof BlockTypeInternal && isTickable ? (BlockEntityTicker<T>)(BlockEntityTicker<TileEntityTickable>)this::ticker : null;
         }
 

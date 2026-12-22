@@ -11,7 +11,10 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.neoforged.neoforge.client.model.QuadTransformers;
 import org.joml.Matrix4f;
 import util.Matrix4;
@@ -28,63 +31,59 @@ class BakedScaledModel implements BakedModel {
 
     private final Matrix4 transform;
     private final BakedModel source;
-    private final boolean isCut;
+    private final Plane plane;
     private final Map<Direction, List<BakedQuad>> quadCache = new HashMap<>();
 
-    private final RandomSource quadRand = RandomSource.create();
-
     public BakedScaledModel(BakedModel source, Matrix4 transform) {
-        this.source = source;
-        this.transform = transform;
-        this.isCut = false;
+        this(source, transform, null);
     }
 
     public BakedScaledModel(BakedModel source, float height) {
-        this.source = source;
-        transform = new Matrix4().scale(1, height, 1);
-        this.isCut = false;
+        this(source, new Matrix4().scale(1, height, 1));
     }
 
     public BakedScaledModel(BakedModel source, Matrix4 transform, Plane plane) {
         this.source = source;
         this.transform = transform;
-        this.isCut = true;
-
-        quadCache.put(null, new ArrayList<>());
-        for (Direction dir : Direction.values()) {
-            quadCache.put(dir, new ArrayList<>());
-        }
-
-        List<BakedQuad> all = new ArrayList<>(source.getQuads(null, null, quadRand));
-        for (Direction dir : Direction.values()) {
-            all.addAll(source.getQuads(null, dir, quadRand));
-        }
-
-        all = MeshPlaneCutter.cut(transformQuads(all), plane, new BakedQuadAdapter());
-        for (BakedQuad quad : all) {
-            quadCache.get(null).add(quad);
-            Direction dir = quad.getDirection();
-            if (dir != null) {
-                quadCache.get(dir).add(quad);
-            }
-        }
+        this.plane = plane;
     }
 
     @Override
     public List<BakedQuad> getQuads(BlockState state, Direction side, RandomSource rand) {
-        if(isCut) {
-            return quadCache.getOrDefault(side, Collections.emptyList());
+        // Cut surfaces are not necessarily on a block boundary. Emit them once as
+        // unculled geometry; the renderer may build a new wrapper for each side.
+        if (plane != null && side != null) return Collections.emptyList();
+        List<BakedQuad> quads = quadCache.get(side);
+        if (quads == null) {
+            quads = plane == null ? transformQuads(source.getQuads(state, side, rand)) : cut(state, rand);
+            quadCache.put(side, quads);
         }
+        return quads;
+    }
 
-        if (quadCache.get(side) == null) {
-            quadCache.put(side, transformQuads(source.getQuads(state, side, rand)));
+    boolean isCut() {
+        return plane != null;
+    }
+
+    private List<BakedQuad> cut(BlockState state, RandomSource rand) {
+        // Every side of a weighted model must select the same variant.
+        long seed = rand.nextLong();
+        RandomSource variant = RandomSource.create(seed);
+        List<BakedQuad> all = new ArrayList<>(source.getQuads(state, null, variant));
+        for (Direction dir : Direction.values()) {
+            variant.setSeed(seed);
+            all.addAll(source.getQuads(state, dir, variant));
         }
-
-        return quadCache.get(side);
+        BakedQuadAdapter adapter = new BakedQuadAdapter();
+        if (state != null && state.getBlock() instanceof StairBlock && state.getValue(StairBlock.SHAPE) == StairsShape.STRAIGHT) {
+            adapter.trimStairTread(all, state.getValue(StairBlock.FACING), state.getValue(StairBlock.HALF) == Half.TOP);
+        }
+        return MeshPlaneCutter.cut(transformQuads(all), plane, adapter);
     }
 
     private List<BakedQuad> transformQuads(List<BakedQuad> quads) {
-        Matrix4f mat = transform.convertToMoj();
+        // Matrix4 stores translation in the last column; JOML's constructor reads columns.
+        Matrix4f mat = transform.convertToMoj().transpose();
         return QuadTransformers.applying(new Transformation(mat)).process(quads);
     }
 

@@ -12,6 +12,7 @@ import cam72cam.mod.util.SingleCache;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -83,6 +84,37 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
         iKillable = IKillable.get(self);
         iRidable = IRidable.get(self);
         iCollision = ICollision.get(self);
+    }
+
+    /**
+     * 从已有 CustomEntity 创建 ModdedEntity（不创建新 CustomEntity）。
+     * 用于 EntityPool 在进出世界时销毁重建 ModdedEntity 对象，
+     * 绕过 1.21 PersistentEntitySectionManager / ChunkMap 对同一对象的残留状态。
+     */
+    public ModdedEntity(EntityType type, Level world, CustomEntity self) {
+        super(type, world);
+        super.blocksBuilding = true;
+        this.self = self;
+        self.setup(this);
+        iWorldData = IWorldData.get(self);
+        iTickable = ITickable.get(self);
+        iClickable = IClickable.get(self);
+        iKillable = IKillable.get(self);
+        iRidable = IRidable.get(self);
+        iCollision = ICollision.get(self);
+    }
+
+    /**
+     * 离线 tick：只跑 IR 逻辑链，不碰 sync 发包、乘客、dataManager。
+     * 由 EntityPool.tick 对孤儿 ModdedEntity 调用。
+     */
+    public void offlineTick() {
+        this.tickCount++;
+        iTickable.onTick();
+    }
+
+    public UUID getUUID() {
+        return super.getUUID();
     }
 
     private final SingleCache<IBoundingBox, AABB> cachedCollisionBB = new SingleCache<>(BoundingBox::from);
@@ -181,6 +213,7 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
      * @see #load
      */
     private void save(TagCompound data) {
+        data.setString("id", BuiltInRegistries.ENTITY_TYPE.getKey(getType()).toString());
         this.roll = getEntityData().get(ROLL);
         this.prevRoll = getEntityData().get(PREV_ROLL);
 
@@ -208,6 +241,15 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
     }
 
     /* ISpawnData */
+
+    @Override
+    public void recreateFromPacket(ClientboundAddEntityPacket packet) {
+        super.recreateFromPacket(packet);
+        // Vanilla snapshots the old rotation in moveTo before applying the packet
+        // angles. A frame can render before the first client tick corrects it.
+        yRotO = getYRot();
+        xRotO = getXRot();
+    }
 
     /** @see #load */
     @Override
@@ -247,9 +289,14 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
      */
     @Override
     public final void tick() {
+        // 资源包缺失等拒绝加入的实体不 tick，防止 getDefinition() 崩客户端
+        if (refusedToJoin != null) return;
+        if (self == null) return;
+
         if (!level().isClientSide()) {
             this.getEntityData().set(PREV_ROLL, getEntityData().get(ROLL));
         }
+        this.tickCount++;
         iTickable.onTick();
         try {
             self.sync.send();
@@ -576,11 +623,10 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
     }
 
     private void applySavedVelocity(TagCompound data) {
+        if (!data.hasKey("Motion")) return;
         ListTag vel = data.internal.getList("Motion", 6);
-        double x = vel.getDouble(0);
-        double y = vel.getDouble(1);
-        double z = vel.getDouble(2);
-        super.setDeltaMovement(x, y, z);
+        if (vel.size() < 3) return;
+        super.setDeltaMovement(vel.getDouble(0), vel.getDouble(1), vel.getDouble(2));
     }
 
     /*
@@ -686,4 +732,23 @@ public class ModdedEntity extends Entity implements IEntityWithComplexSpawn {
         return super.getCapability(capability, facing);
     }
      */
+
+    public boolean isAddedToChunk() {
+        return this.self.isAddedToChunk();
+    }
+    public void setAddedToChunk(boolean added) {
+        if (self != null) {
+            self.setAddedToChunk(added);   // 同步 CustomEntity 的父类字段
+        }
+    }
+
+    public TagCompound serializeToTagCompound() {
+        CompoundTag tag = new CompoundTag();
+        this.saveWithoutId(tag);
+        return new TagCompound(tag);
+    }
+
+    public void deserializeFromTagCompound(TagCompound data) {
+        this.load(data.internal);
+    }
 }

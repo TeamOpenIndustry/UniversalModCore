@@ -16,6 +16,7 @@
   ],
   "client": [
     "block_replacement.MixinBlockStatePredictionHandler",
+    "cut_lighting.MixinModelBlockRenderer",
     "direct_draw_call.MixinLevelRenderer",
     "screen_navigation.MixinScreen"
   ]
