@@ -14,6 +14,7 @@ uniform sampler2D Sampler1;
 uniform sampler2D Sampler2;
 
 uniform mat4 ModelViewMat;
+uniform mat3 ModelNormalMat;
 uniform mat4 ProjMat;
 
 uniform int FogShape;
@@ -29,8 +30,6 @@ out vec2 texCoord0;
 
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
-    //TODO model view matrix
-    vec4 norm = ProjMat * vec4(Normal, 0.0);
     vertexDistance = fog_distance(gl_Position.xyz, FogShape);
 
     if (UV2.x == 240 && UV2.y == 240) {
@@ -39,7 +38,7 @@ void main() {
         vertexColor = Color;
         lightMapColor = texelFetch(Sampler2, ivec2(15, 15), 0);
     } else {
-        vertexColor = minecraft_mix_light(Light0_Direction, Light1_Direction, normalize(norm.xyz), Color);
+        vertexColor = minecraft_mix_light(Light0_Direction, Light1_Direction, normalize(ModelNormalMat * Normal), Color);
         lightMapColor = texelFetch(Sampler2, UV2 / 16, 0);
     }
 
