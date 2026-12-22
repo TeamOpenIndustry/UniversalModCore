@@ -78,12 +78,28 @@ public class TagCompound {
         return setter(key, value, internal::putByte);
     }
 
+    public byte[] getByteArray(String key) {
+        return getter(key, internal::getByteArray);
+    }
+
+    public TagCompound setByteArray(String key, byte[] value) {
+        return setter(key, value, internal::setByteArray);
+    }
+
     public Integer getInteger(String key) {
         return getter(key, internal::getInt);
     }
 
     public TagCompound setInteger(String key, Integer value) {
         return setter(key, value, internal::putInt);
+    }
+
+    public int[] getIntArray(String key) {
+        return getter(key, internal::getIntArray);
+    }
+
+    public TagCompound setIntArray(String key, int[] value) {
+        return setter(key, value, internal::setIntArray);
     }
 
     public Long getLong(String key) {

@@ -67,36 +67,31 @@ public interface IInventory {
 
                 net.minecraft.item.ItemStack current = inventory.getItem(slot);
 
-                if (current.isEmpty()) {
-                    if (!inventory.canPlaceItem(slot, source.internal)) {
+                if (!inventory.canPlaceItem(slot, source.internal)) {
+                    return source;
+                }
+
+                if (!current.isEmpty()) {
+                    if (!source.internal.sameItem(current)
+                        || !net.minecraft.item.ItemStack.tagMatches(source.internal, current)) {
                         return source;
                     }
-                    if (!context.simulate) {
-                        set(slot, source);
-                    }
-                    return ItemStack.EMPTY;
                 }
 
-                if (!source.internal.sameItem(current)) {
-                    return source;
-                }
-                if (!net.minecraft.item.ItemStack.tagMatches(source.internal, current)) {
-                    return source;
-                }
 
                 int space = current.getMaxStackSize() - current.getCount();
-                if (space >= 0) {
+                if (space <= 0) {
                     return source;
                 }
 
                 int toMove = Math.min(space, source.getCount());
                 if (!context.simulate) {
                     ItemStack copy = source.copy();
-                    copy.setCount(toMove);
+                    copy.setCount(current.getCount() + toMove);
                     set(slot, copy);
                 }
 
-                ItemStack remainder = new ItemStack(source.internal);
+                ItemStack remainder = new ItemStack(source.internal.copy());
                 remainder.setCount(source.getCount() - toMove);
                 return remainder;
             }
@@ -113,7 +108,7 @@ public interface IInventory {
 
             @Override
             public int getLimit(int slot) {
-                return 0;
+                return inventory.getMaxStackSize();
             }
         };
     }

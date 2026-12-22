@@ -23,8 +23,14 @@ class DefaultTagMapper implements TagMapper {
         if (type == Byte.class || type == byte.class) {
             return new TagAccessor<>((d, o) -> d.setByte(fieldName, o), d -> d.getByte(fieldName));
         }
+        if (type == byte[].class) {
+            return new TagAccessor<>((d, o) -> d.setByteArray(fieldName, o), d -> d.getByteArray(fieldName));
+        }
         if (type == Integer.class || type == int.class) {
             return new TagAccessor<>((d, o) -> d.setInteger(fieldName, o), d -> d.getInteger(fieldName));
+        }
+        if (type == int[].class) {
+            return new TagAccessor<>((d, o) -> d.setIntArray(fieldName, o), d -> d.getIntArray(fieldName));
         }
         if (type == Long.class || type == long.class) {
             return new TagAccessor<>((d, o) -> d.setLong(fieldName, o), d -> d.getLong(fieldName));
