@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.ShaderInstance;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -34,6 +35,8 @@ public class RenderContext {
 
     //Modified from rendertype_entity_cutout, fix model normal
     public static ShaderInstance UMC_CORE;
+    private static final Matrix3f MODEL_NORMAL = new Matrix3f();
+    private static final Matrix3f MODEL_VIEW_LINEAR = new Matrix3f();
 
     private static IntBuffer fourIntBuffer;
 
@@ -218,6 +221,15 @@ public class RenderContext {
     private static void applyShaderFields(ShaderInstance shader) {
         if (shader.MODEL_VIEW_MATRIX != null) {
             shader.MODEL_VIEW_MATRIX.set(RenderSystem.getModelViewMatrix());
+        }
+
+        if (shader == UMC_CORE) {
+            // The stack holds the camera rotation V, while the active matrix includes the animated part (V * M).
+            // Vanilla diffuse lights are in world space, so transform normals by inverse-transpose(M) only.
+            MODEL_NORMAL.set(RenderSystem.getModelViewStack()).transpose()
+                    .mul(MODEL_VIEW_LINEAR.set(RenderSystem.getModelViewMatrix())).normal();
+            if (!MODEL_NORMAL.isFinite()) MODEL_NORMAL.identity(); // A part may be scaled to zero.
+            shader.safeGetUniform("ModelNormalMat").set(MODEL_NORMAL);
         }
 
         if (shader.PROJECTION_MATRIX != null) {
