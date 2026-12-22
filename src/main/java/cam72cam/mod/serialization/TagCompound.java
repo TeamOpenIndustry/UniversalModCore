@@ -85,7 +85,7 @@ public class TagCompound {
     }
 
     public TagCompound setByteArray(String key, byte[] value) {
-        return setter(key, value, internal::setByteArray);
+        return setter(key, value, internal::putByteArray);
     }
 
     public Integer getInteger(String key) {
@@ -101,7 +101,7 @@ public class TagCompound {
     }
 
     public TagCompound setIntArray(String key, int[] value) {
-        return setter(key, value, internal::setIntArray);
+        return setter(key, value, internal::putIntArray);
     }
 
     public Long getLong(String key) {
