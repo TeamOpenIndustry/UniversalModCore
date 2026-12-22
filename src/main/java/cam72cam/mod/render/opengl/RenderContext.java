@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.ShaderInstance;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -36,6 +37,8 @@ public class RenderContext {
     public static ShaderInstance UMC_CORE;
 
     private static IntBuffer fourIntBuffer;
+    private static final Matrix3f MODEL_NORMAL = new Matrix3f();
+    private static final Matrix3f MODEL_VIEW_LINEAR = new Matrix3f();
 
     public static float lastLightX;
     public static float lastLightY;
@@ -218,6 +221,18 @@ public class RenderContext {
     private static void applyShaderFields(ShaderInstance shader) {
         if (shader.MODEL_VIEW_MATRIX != null) {
             shader.MODEL_VIEW_MATRIX.set(RenderSystem.getModelViewMatrix());
+        }
+
+        if (shader == UMC_CORE) {
+            // Otherwise the light cast on models would always be the same regardless of actual directions
+            MODEL_NORMAL.set(RenderSystem.getModelViewStack())
+                    .transpose()
+                    .mul(MODEL_VIEW_LINEAR.set(RenderSystem.getModelViewMatrix()))
+                    .normal();
+            if (!MODEL_NORMAL.isFinite()) {
+                MODEL_NORMAL.identity();
+            }
+            shader.safeGetUniform("ModelNormalMat").set(MODEL_NORMAL);
         }
 
         if (shader.PROJECTION_MATRIX != null) {
