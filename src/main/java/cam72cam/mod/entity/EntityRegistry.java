@@ -108,7 +108,7 @@ public class EntityRegistry {
                 List<net.minecraft.world.entity.Entity> snapshot = new ArrayList<>();
                 iter.forEach(snapshot::add);
 
-                for (net.minecraft.world.entity.Entity entity : iter) {
+                for (net.minecraft.world.entity.Entity entity : snapshot) {
                     if (entity instanceof ModdedEntity) {
                         entity.remove(net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
                     }
