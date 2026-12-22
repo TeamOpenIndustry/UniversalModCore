@@ -67,21 +67,15 @@ public interface IInventory {
 
                 net.minecraft.item.ItemStack current = inventory.getStackInSlot(slot);
 
-                if (current == null || current.stackSize == 0) {
-                    if (!inventory.isItemValidForSlot(slot, source.internal)) {
-                        return source;
-                    }
-                    if (!context.simulate) {
-                        set(slot, source);
-                    }
-                    return ItemStack.EMPTY;
+                if (!inventory.isItemValidForSlot(slot, source.internal)) {
+                    return source;
                 }
 
-                if (!source.internal.isItemEqual(current)) {
-                    return source;
-                }
-                if (!net.minecraft.item.ItemStack.areItemStackTagsEqual(source.internal, current)) {
-                    return source;
+                if (current != null && current.stackSize != 0) {
+                    if (!source.internal.isItemEqual(current)
+                        || !net.minecraft.item.ItemStack.areItemStackTagsEqual(source.internal, current)) {
+                        return source;
+                    }
                 }
 
                 int space = current.getMaxStackSize() - current.stackSize;
@@ -92,11 +86,11 @@ public interface IInventory {
                 int toMove = Math.min(space, source.getCount());
                 if (!context.simulate) {
                     ItemStack copy = source.copy();
-                    copy.setCount(toMove);
+                    copy.setCount(current.stackSize + toMove);
                     set(slot, copy);
                 }
 
-                ItemStack remainder = new ItemStack(source.internal);
+                ItemStack remainder = new ItemStack(source.internal.copy());
                 remainder.setCount(source.getCount() - toMove);
                 return remainder;
             }
@@ -113,7 +107,7 @@ public interface IInventory {
 
             @Override
             public int getLimit(int slot) {
-                return 0;
+                return inventory.getInventoryStackLimit();
             }
         };
     }
