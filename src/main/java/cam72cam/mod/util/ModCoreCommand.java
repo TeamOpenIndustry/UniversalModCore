@@ -174,7 +174,12 @@ public class ModCoreCommand extends Command {
 
 
 		ServerChunkCache provider = (ServerChunkCache) world.internal.getChunkSource();
-		List<LevelChunk> chunks = StreamSupport.stream(provider.chunkMap.getChunks().spliterator(), false).filter(holder -> holder.getLatestStatus() == ChunkStatus.FULL).map(ChunkHolder::getTickingChunk).filter(Objects::nonNull).sorted(Comparator.comparingInt((LevelChunk a) -> a.getPos().x * 1000000 + a.getPos().z)).toList();
+		List<LevelChunk> chunks = StreamSupport.stream(provider.chunkMap.getChunks().spliterator(), false)
+											   .filter(holder -> holder.getLatestStatus() == ChunkStatus.FULL)
+											   .map(ChunkHolder::getTickingChunk)
+											   .filter(Objects::nonNull)
+											   .sorted(Comparator.comparingInt((LevelChunk a) -> a.getPos().x * 1000000 + a.getPos().z))
+											   .toList();
 		long totalTeCount = 0;
 		long totalUmcCount = 0;
 		long totalEntityCount = 0;
@@ -186,17 +191,20 @@ public class ModCoreCommand extends Command {
 
 		for (LevelChunk chunk : chunks) {
 			int teCount = chunk.getBlockEntities().size();
-			long umcCount = chunk.getBlockEntities().values().stream().filter(x -> x instanceof cam72cam.mod.block.tile.TileEntity).count();
-			List<net.minecraft.world.entity.Entity> chunkEntities = entities.stream().filter(x -> x.chunkPosition().equals(chunk.getPos())).toList();
+			long umcCount = chunk.getBlockEntities().values().stream()
+								 .filter(x -> x instanceof cam72cam.mod.block.tile.TileEntity)
+								 .count();
+			List<net.minecraft.world.entity.Entity> chunkEntities = entities.stream()
+																			.filter(x -> x.chunkPosition().equals(chunk.getPos()))
+																			.toList();
 			int entityCount = chunkEntities.size();
 
 			boolean isChunkLocation = hasChunkLocation && chunk.getPos().x == cx && chunk.getPos().z == cz;
 			if (all || isChunkLocation || !hasChunkLocation && (teCount > 0 || entityCount > 0)) {
 				if (list || debug) {
-					sender.accept(PlayerMessage.direct(String.format(
-							"x=%s, z=%s: %s tiles (%s UMC), %s entities",
-							chunk.getPos().x, chunk.getPos().z, teCount, umcCount, entityCount
-					)));
+					sender.accept(PlayerMessage.direct(
+							String.format("x=%s, z=%s: %s tiles (%s UMC), %s entities",
+							chunk.getPos().x, chunk.getPos().z, teCount, umcCount, entityCount)));
 				}
 				if (debug) {
 					Map<String, Integer> counts = new HashMap<>();
@@ -209,9 +217,11 @@ public class ModCoreCommand extends Command {
 						counts.put(key, counts.getOrDefault(key, 0) + 1);
 					}
 					sender.accept(PlayerMessage.direct(" tiles: "));
-					counts.entrySet().stream().sorted(Map.Entry.comparingByValue()).forEach((entry) -> sender.accept(PlayerMessage.direct(String.format(
-							"  * %s x %s", entry.getValue(), entry.getKey()
-					))));
+					counts.entrySet()
+						  .stream()
+						  .sorted(Map.Entry.comparingByValue())
+						  .forEach((entry) -> sender.accept(PlayerMessage.direct(
+								  String.format("  * %s x %s", entry.getValue(), entry.getKey()))));
 
 					counts.clear();
 					for (net.minecraft.world.entity.Entity entity : chunkEntities) {
@@ -222,9 +232,11 @@ public class ModCoreCommand extends Command {
 						counts.put(key, counts.getOrDefault(key, 0) + 1);
 					}
 					sender.accept(PlayerMessage.direct(" entities: "));
-					counts.entrySet().stream().sorted(Map.Entry.comparingByValue()).forEach((entry) -> sender.accept(PlayerMessage.direct(String.format(
-							"  * %s x %s", entry.getValue(), entry.getKey()
-					))));
+					counts.entrySet()
+						  .stream()
+						  .sorted(Map.Entry.comparingByValue())
+						  .forEach((entry) -> sender.accept(PlayerMessage.direct(
+								  String.format("  * %s x %s", entry.getValue(), entry.getKey()))));
 				}
 			}
 			totalTeCount += teCount;
@@ -251,7 +263,9 @@ public class ModCoreCommand extends Command {
 			counts.put(id, counts.get(id) + 1);
 		}
 
-		counts.entrySet().stream().sorted(Map.Entry.comparingByValue())
-				.forEach(entry -> sender.accept(PlayerMessage.direct(entry.getValue() + " x " + entry.getKey())));
+		counts.entrySet()
+			  .stream()
+			  .sorted(Map.Entry.comparingByValue())
+			  .forEach(entry -> sender.accept(PlayerMessage.direct(entry.getValue() + " x " + entry.getKey())));
 	}
 }
