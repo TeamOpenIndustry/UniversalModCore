@@ -68,36 +68,30 @@ public interface IInventory {
 
                 net.minecraft.world.item.ItemStack current = inventory.getItem(slot);
 
-                if (current.isEmpty()) {
-                    if (!inventory.canPlaceItem(slot, source.internal())) {
-                        return source;
-                    }
-                    if (!context.simulate) {
-                        set(slot, source);
-                    }
-                    return ItemStack.EMPTY;
+                if (!inventory.canPlaceItem(slot, source.internal())) {
+                    return source;
                 }
 
-                if (!net.minecraft.world.item.ItemStack.isSameItem(source.internal(), current)) {
-                    return source;
-                }
-                if (!net.minecraft.world.item.ItemStack.isSameItemSameTags(source.internal(), current)) {
-                    return source;
+                if (!current.isEmpty()) {
+                    if (!net.minecraft.world.item.ItemStack.isSameItem(source.internal(), current)
+                        || !net.minecraft.world.item.ItemStack.isSameItemSameTags(source.internal(), current)) {
+                        return source;
+                    }
                 }
 
                 int space = current.getMaxStackSize() - current.getCount();
-                if (space >= 0) {
+                if (space <= 0) {
                     return source;
                 }
 
                 int toMove = Math.min(space, source.getCount());
                 if (!context.simulate) {
                     ItemStack copy = source.copy();
-                    copy.setCount(toMove);
+                    copy.setCount(current.getCount() + toMove);
                     set(slot, copy);
                 }
 
-                ItemStack remainder = new ItemStack(source.internal());
+                ItemStack remainder = new ItemStack(source.internal().copy());
                 remainder.setCount(source.getCount() - toMove);
                 return remainder;
             }
@@ -114,7 +108,7 @@ public interface IInventory {
 
             @Override
             public int getLimit(int slot) {
-                return 0;
+                return inventory.getMaxStackSize();
             }
         };
     }
