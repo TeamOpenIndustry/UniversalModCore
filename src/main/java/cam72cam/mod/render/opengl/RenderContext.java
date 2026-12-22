@@ -35,10 +35,10 @@ public class RenderContext {
 
     //Modified from rendertype_entity_cutout, fix model normal
     public static ShaderInstance UMC_CORE;
-    private static final Matrix3f MODEL_NORMAL = new Matrix3f();
-    private static final Matrix3f MODEL_VIEW_LINEAR = new Matrix3f();
 
     private static IntBuffer fourIntBuffer;
+    private static final Matrix3f MODEL_NORMAL = new Matrix3f();
+    private static final Matrix3f MODEL_VIEW_LINEAR = new Matrix3f();
 
     public static float lastLightX;
     public static float lastLightY;
@@ -224,11 +224,14 @@ public class RenderContext {
         }
 
         if (shader == UMC_CORE) {
-            // The stack holds the camera rotation V, while the active matrix includes the animated part (V * M).
-            // Vanilla diffuse lights are in world space, so transform normals by inverse-transpose(M) only.
-            MODEL_NORMAL.set(RenderSystem.getModelViewStack()).transpose()
-                    .mul(MODEL_VIEW_LINEAR.set(RenderSystem.getModelViewMatrix())).normal();
-            if (!MODEL_NORMAL.isFinite()) MODEL_NORMAL.identity(); // A part may be scaled to zero.
+            // Otherwise the light cast on models would always be the same regardless of actual directions
+            MODEL_NORMAL.set(RenderSystem.getModelViewStack())
+                    .transpose()
+                    .mul(MODEL_VIEW_LINEAR.set(RenderSystem.getModelViewMatrix()))
+                    .normal();
+            if (!MODEL_NORMAL.isFinite()) {
+                MODEL_NORMAL.identity();
+            }
             shader.safeGetUniform("ModelNormalMat").set(MODEL_NORMAL);
         }
 
