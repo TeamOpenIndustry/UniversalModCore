@@ -106,6 +106,8 @@ public final class Polygon {
             double da,
             double db) {
 
+        if (Math.abs(da) <= EPS) return a;
+        if (Math.abs(db) <= EPS) return b;
         double t = da / (da - db);
         return a.lerp(b, t);
     }
@@ -175,6 +177,12 @@ public final class Polygon {
             intersectionPairs.add(Pair.of(lastExit, firstEntry));
         }
 
+        // A plane through an existing corner can emit the same endpoint twice.
+        for (int i = clippedVerts.size() - 1; i > 0; i--) {
+            if (clippedVerts.get(i).pos.equals(clippedVerts.get(i - 1).pos)) clippedVerts.remove(i);
+        }
+        int last = clippedVerts.size() - 1;
+        if (last > 0 && clippedVerts.get(0).pos.equals(clippedVerts.get(last).pos)) clippedVerts.remove(last);
         Polygon clippedPolygon = new Polygon(clippedVerts, getNormal());
         return new ClipResult(clippedPolygon, intersectionPairs);
     }

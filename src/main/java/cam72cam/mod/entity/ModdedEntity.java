@@ -220,6 +220,7 @@ public class ModdedEntity extends Entity implements IEntityAdditionalSpawnData {
         } catch (SerializationException e) {
             ModCore.catching(e, "Invalid sync payload %s for %s", data.get("sync"), this);
         }
+        self.resetInterpolation();
     }
 
     @Override
@@ -673,5 +674,34 @@ public class ModdedEntity extends Entity implements IEntityAdditionalSpawnData {
     @Override
     public boolean shouldRenderInPass(int pass) {
         return pass == 0 || pass == 1;
+    }
+
+    public UUID getUUID() {
+        return getPersistentID();
+    }
+
+    public boolean isAddedToChunk() {
+        return addedToChunk;
+    }
+
+    public void setAddedToChunk(boolean added) {
+        addedToChunk = added;
+    }
+
+    /** Include vanilla UUID, position, motion and rotation as well as UMC fields. */
+    public TagCompound serializeToTagCompound() {
+        TagCompound data = new TagCompound();
+        writeToNBT(data.internal);
+        return data;
+    }
+
+    public void deserializeFromTagCompound(TagCompound data) {
+        readFromNBT(data.internal);
+    }
+
+    /** Vanilla normally increments ticksExisted in World, not in Entity.onUpdate. */
+    public void offlineTick() {
+        ticksExisted++;
+        iTickable.onTick();
     }
 }

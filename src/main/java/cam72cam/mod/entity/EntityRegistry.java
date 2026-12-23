@@ -60,6 +60,11 @@ public class EntityRegistry {
 
         CommonEvents.Entity.JOIN.subscribe((world, entity) -> {
             if (entity instanceof ModdedEntity) {
+                // ChunkProviderClient.chunkExists always returns true, even for the
+                // placeholder EmptyChunk whose addEntity is a no-op. Let WorldClient
+                // queue this spawn instead of claiming an invisible entity joined.
+                if (world.isRemote && world.getChunkFromChunkCoords((int) Math.floor(entity.posX) >> 4,
+                        (int) Math.floor(entity.posZ) >> 4).isEmpty()) return false;
                 if (World.get(world) != null) {
                     Pair<String, TagCompound> msg = ((ModdedEntity) entity).refusedToJoin;
                     if (msg != null) {

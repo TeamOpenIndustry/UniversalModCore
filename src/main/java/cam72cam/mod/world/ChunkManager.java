@@ -38,12 +38,17 @@ public class ChunkManager implements ForgeChunkManager.LoadingCallback {
         if (instance == null) {
             instance = new ChunkManager();
             CommonEvents.World.TICK.subscribe(ChunkManager::onWorldTick);
-            CommonEvents.World.UNLOAD.subscribe(ChunkManager::saveChunks);
+            CommonEvents.World.UNLOAD.subscribe(ChunkManager::unload);
         }
     }
 
     private static Ticket ticketForWorld(World world) {
         int dim = world.provider.dimensionId;
+        Ticket previous = TICKETS.get(dim);
+        if (previous != null && previous.world != world) {
+            CHUNK_MAP.keySet().removeIf(pos -> pos.dim == dim);
+            TICKETS.remove(dim);
+        }
         if (!TICKETS.containsKey(dim)) {
             TICKETS.put(dim, ForgeChunkManager.requestTicket(ModCore.instance, world, ForgeChunkManager.Type.NORMAL));
         }
@@ -68,7 +73,18 @@ public class ChunkManager implements ForgeChunkManager.LoadingCallback {
         CHUNK_MAP.put(pos, Math.max(10, Math.min(100, currTicks)));
     }
 
+    private static void unload(World world) {
+        if (world.isRemote) return;
+        int dim = world.provider.dimensionId;
+        Ticket ticket = TICKETS.get(dim);
+        if (ticket != null && ticket.world != world) return;
+        if (ticket != null) saveChunks(world);
+        TICKETS.remove(dim);
+        CHUNK_MAP.keySet().removeIf(pos -> pos.dim == dim);
+    }
+
     private static void onWorldTick(World world) {
+        if (world.isRemote) return;
         Ticket ticket;
         try {
             ticket = ticketForWorld(world);
@@ -77,6 +93,7 @@ public class ChunkManager implements ForgeChunkManager.LoadingCallback {
             return;
         }
 
+        if (ticket == null) return;
         int dim = world.provider.dimensionId;
         Set<ChunkPos> keys = CHUNK_MAP.keySet();
 
@@ -103,20 +120,7 @@ public class ChunkManager implements ForgeChunkManager.LoadingCallback {
         }
 
         for (ChunkCoordIntPair chunk : ticket.getChunkList()) {
-            boolean shouldChunkLoad = false;
-
-            for (ChunkPos pos : loaded) {
-                if (chunk.chunkXPos == pos.chunkX && chunk.chunkZPos == pos.chunkZ) {
-                    shouldChunkLoad = true;
-                    loaded.remove(pos);
-                    break;
-                }
-            }
-
-            if (shouldChunkLoad) {
-                // Leave chunk loaded
-                //System.out.println(String.format("NOP CHUNK %s %s", chunk.x, chunk.z));
-            } else {
+            if (!loaded.remove(new ChunkPos(world, chunk.chunkXPos, chunk.chunkZPos))) {
                 try {
                     ModCore.debug("UNFORCED CHUNK %s %s", chunk.chunkXPos, chunk.chunkZPos);
                     ForgeChunkManager.unforceChunk(ticket, chunk);
@@ -135,6 +139,9 @@ public class ChunkManager implements ForgeChunkManager.LoadingCallback {
         for (ChunkPos pos : loaded) {
             ModCore.debug("FORCED CHUNK %s %s", pos.chunkX, pos.chunkZ);
             try {
+                // A 1.7 ticket protects a chunk but does not load it. Only request
+                // it when acquiring the ticket, not on every keepLoaded call.
+                world.getChunkProvider().loadChunk(pos.chunkX, pos.chunkZ);
                 ForgeChunkManager.forceChunk(ticket, new ChunkCoordIntPair(pos.chunkX, pos.chunkZ));
             } catch (Exception ex) {
                 ModCore.catching(ex);

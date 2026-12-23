@@ -35,9 +35,8 @@ public class WorldEntityTracker {
     public WorldEntityTracker() {}
 
     public void join(ModdedEntity entity) {
-        long chunk = ChunkPos.asLongExcludeY(entity.getBoundingBox());
+        long chunk = ChunkPos.asLong(entity.chunkCoordX, 0, entity.chunkCoordZ);
         int x = ChunkPos.x(chunk);
-        int y = ChunkPos.y(chunk);
         int z = ChunkPos.z(chunk);
 
         lock.writeLock().lock();
@@ -54,7 +53,7 @@ public class WorldEntityTracker {
                     }
                 }
             }
-            moddedEntities.removeIf(ref -> ref.get() == null);
+            moddedEntities.removeIf(ref -> ref.get() == null || ref.get() == entity);
             moddedEntities.add(new WeakReference<>(entity));
         } finally {
             lock.writeLock().unlock();
@@ -62,7 +61,7 @@ public class WorldEntityTracker {
     }
 
     public void leave(ModdedEntity entity) {
-        long chunk = ChunkPos.asLongExcludeY(entity.getBoundingBox());
+        long chunk = ChunkPos.asLong(entity.chunkCoordX, 0, entity.chunkCoordZ);
 
         lock.writeLock().lock();
         try {
@@ -100,10 +99,8 @@ public class WorldEntityTracker {
                 }
             }
 
-            long chunk = ChunkPos.asLongExcludeY(entity.getBoundingBox());
-            int x = ChunkPos.x(chunk);
-            int y = ChunkPos.y(chunk);
-            int z = ChunkPos.z(chunk);
+            int x = ChunkPos.x(newSection);
+            int z = ChunkPos.z(newSection);
 
             moddedEntities = umcEntities.get(newSection);
             if (moddedEntities == null) {
@@ -117,7 +114,7 @@ public class WorldEntityTracker {
                 }
             }
 
-            moddedEntities.removeIf(ref -> ref.get() == null);
+            moddedEntities.removeIf(ref -> ref.get() == null || ref.get() == entity);
             moddedEntities.add(new WeakReference<>(entity));
         } finally {
             lock.writeLock().unlock();

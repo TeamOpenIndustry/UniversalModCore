@@ -36,6 +36,10 @@ public abstract class BlockTypeEntity extends BlockType {
     /** Supply your custom BlockEntity constructor here */
     protected abstract BlockEntity constructBlockEntity();
 
+    protected boolean ticksOnClient() {
+        return true;
+    }
+
     @Override
     public final boolean isRedstoneProvider() {
         return isRedstoneProvider;
@@ -172,6 +176,7 @@ public abstract class BlockTypeEntity extends BlockType {
 
         @Override
         public final net.minecraft.tileentity.TileEntity createTileEntity(net.minecraft.world.World world, int state) {
+            if (world != null && world.isRemote && !ticksOnClient()) return new TileEntity(id, false);
             return constructBlockEntity().supplier(id);
         }
 

@@ -6,7 +6,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
-import net.minecraft.world.chunk.Chunk;
 
 public class ChunkPos {
     public final int dim;
@@ -15,9 +14,8 @@ public class ChunkPos {
 
     public ChunkPos(World world, Vec3i pos) {
         dim = world.provider.dimensionId;
-        Chunk chunk = world.getChunkFromBlockCoords(pos.x, pos.z);
-        chunkX = chunk.xPosition;
-        chunkZ = chunk.zPosition;
+        chunkX = pos.x >> 4;
+        chunkZ = pos.z >> 4;
     }
 
     public ChunkPos(Entity entity) {
@@ -51,7 +49,7 @@ public class ChunkPos {
     }
 
     public static long asLongExcludeY(Vec3d pos) {
-        return asLong(new Vec3d(pos.x, 0, pos.y));
+        return asLong(new Vec3d(pos.x, 0, pos.z));
     }
 
     public static long asLong(Vec3d pos) {
@@ -81,6 +79,6 @@ public class ChunkPos {
 
     @Override
     public int hashCode() {
-        return dim + chunkX + chunkZ;
+        return (dim * 31 + chunkX) * 31 + chunkZ;
     }
 }

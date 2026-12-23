@@ -49,6 +49,27 @@ unimined.minecraft {
         loader("10.13.4.1614-1.7.10")
     }
 
+    // LaunchWrapper runs on Java 8. FML looks for assets next to the @Mod class,
+    // not in a separate resource directory on the classpath.
+    def mainOutput = sourceSet.output
+    def devClasses = tasks.register('downgradeDevClasses', xyz.wagyourtail.jvmdg.gradle.task.files.DowngradeFiles) {
+        inputCollection = mainOutput.classesDirs
+        classpath = sourceSet.compileClasspath
+        outputCollection.files
+    }
+    def devMod = tasks.register('stageDevMod', Sync) {
+        dependsOn devClasses
+        from(devClasses.get().outputCollection)
+        from(tasks.named('processResources'))
+        into layout.buildDirectory.dir('devMod')
+    }
+    ['client', 'server'].each { side ->
+        runs.config(side) {
+            classpath = files(devMod) + (sourceSet.runtimeClasspath - mainOutput) +
+                    files(jvmdg.getDowngradedApi(JavaVersion.VERSION_1_8))
+        }
+    }
+
     defaultRemapJar = true
 }
 
@@ -61,7 +82,6 @@ repositories {
 
 dependencies {
     modImplementation "curse.maven:unimixins-826970:8153136"
-    modImplementation "curse.maven:lwjgl3ify-998880:8123975"
     modImplementation #UMC_DEPENDENCY#
 }
 

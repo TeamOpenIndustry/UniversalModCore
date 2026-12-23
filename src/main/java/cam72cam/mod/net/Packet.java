@@ -49,6 +49,8 @@ public abstract class Packet {
     private MessageContext ctx;
     // Received packet data
     private TagCompound data;
+    /** Optional binary payload following the NBT envelope. */
+    protected byte[] raw;
 
     protected final String id = this.getClass().getName();
 
@@ -184,6 +186,13 @@ public abstract class Packet {
             String id = data.getString("cam72cam.mod.pktid");
             packet = definitions.get(id).supplier.get();
             packet.data = data;
+            // Legacy messages end at the tag. Validate before allocating a payload.
+            int length = buf.isReadable() ? buf.readInt() : 0;
+            if (length != buf.readableBytes()) {
+                throw new IllegalArgumentException("Invalid payload length for " + id);
+            }
+            packet.raw = new byte[length];
+            buf.readBytes(packet.raw);
         }
 
         @Override
@@ -196,6 +205,8 @@ public abstract class Packet {
                 ModCore.catching(e);
             }
             ByteBufUtils.writeTag(buf, data.internal);
+            buf.writeInt(packet.raw == null ? 0 : packet.raw.length);
+            if (packet.raw != null) buf.writeBytes(packet.raw);
         }
     }
 

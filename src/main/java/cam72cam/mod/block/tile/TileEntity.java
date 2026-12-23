@@ -55,6 +55,7 @@ public class TileEntity extends net.minecraft.tileentity.TileEntity implements I
 
     // Set before initialization, used to lookup supplier
     private String instanceId;
+    private boolean tickEnabled = true;
     // Set during initialization
     private BlockEntity instance;
     public TagCompound deferredLoad;
@@ -85,8 +86,12 @@ public class TileEntity extends net.minecraft.tileentity.TileEntity implements I
      * @param id Block Entity ID
      */
     public TileEntity(Identifier id) {
-        this();
+        this(id, true);
+    }
+
+    public TileEntity(Identifier id, boolean tickEnabled) {
         instanceId = id.toString();
+        this.tickEnabled = tickEnabled;
     }
 
     /**
@@ -252,6 +257,18 @@ public class TileEntity extends net.minecraft.tileentity.TileEntity implements I
     }
 
     /* Forge Overrides */
+
+    @Override
+    public boolean canUpdate() {
+        // World.setTileEntity checks this before it assigns worldObj.
+        return tickEnabled;
+    }
+
+    @Override
+    public boolean shouldRenderInPass(int pass) {
+        return super.shouldRenderInPass(pass) && (worldObj == null || !worldObj.isRemote
+                || !cam72cam.mod.render.BlockRender.isModelOnly(this));
+    }
 
     private final SingleCache<IBoundingBox, AxisAlignedBB> bbCache =
             new SingleCache<>(internal -> BoundingBox.from(internal).getOffsetBoundingBox(xCoord, yCoord, zCoord));
