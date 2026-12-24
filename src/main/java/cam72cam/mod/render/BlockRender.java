@@ -41,6 +41,7 @@ public class BlockRender {
     private static final List<Runnable> colors = new ArrayList<>();
     // BlockEntity type -> BlockEntity Renderer
     private static final Map<Class<? extends BlockEntity>, Function<BlockEntity, StandardModel>> renderers = new HashMap<>();
+    private static final Set<Class<? extends BlockEntity>> modelOnly = new HashSet<>();
     // Internal hack for globally rendered TE's
     private static List<net.minecraft.tileentity.TileEntity> prev = new ArrayList<>();
 
@@ -55,7 +56,8 @@ public class BlockRender {
             TODO: Opt out of renderGlobal!
              */
             List<net.minecraft.tileentity.TileEntity> tes = new ArrayList<>(Minecraft.getMinecraft().world.loadedTileEntityList).stream()
-                    .filter(x -> x instanceof TileEntity && ((TileEntity) x).isLoaded() && x.getMaxRenderDistanceSquared() > 0)
+                    .filter(x -> x instanceof TileEntity && ((TileEntity) x).isLoaded()
+                            && x.getMaxRenderDistanceSquared() > 0 && !isModelOnly((TileEntity) x))
                     .collect(Collectors.toList());
             if (Minecraft.getMinecraft().world.getTotalWorldTime() % 20 == 1) {
                 prev = new ArrayList<>(Minecraft.getMinecraft().world.loadedTileEntityList).stream()
@@ -96,7 +98,7 @@ public class BlockRender {
             }
 
             public boolean isGlobalRenderer(TileEntity te) {
-                return true;
+                return !isModelOnly(te);
             }
         });
     }
@@ -105,7 +107,21 @@ public class BlockRender {
 
     public static <T extends BlockEntity> void register(BlockType block, Function<T, StandardModel> model, Class<T> cls) {
         renderers.put(cls, (te) -> model.apply(cls.cast(te)));
+        registerBakedModel(block, model, cls);
+    }
 
+    /** Register a baked block model without rendering the block entity. */
+    public static <T extends BlockEntity> void registerModelOnly(BlockType block, Function<T, StandardModel> model, Class<T> cls) {
+        modelOnly.add(cls);
+        registerBakedModel(block, model, cls);
+    }
+
+    public static boolean isModelOnly(TileEntity te) {
+        BlockEntity instance = te.instance();
+        return instance != null && modelOnly.contains(instance.getClass());
+    }
+
+    private static <T extends BlockEntity> void registerBakedModel(BlockType block, Function<T, StandardModel> model, Class<T> cls) {
         colors.add(() -> {
             BlockColors blockColors = Minecraft.getMinecraft().getBlockColors();
             blockColors.registerBlockColorHandler((state, worldIn, pos, tintIndex) -> worldIn != null && pos != null ? BiomeColorHelper.getGrassColorAtPos(worldIn, pos) : ColorizerGrass.getGrassColor(0.5D, 1.0D), block.internal);

@@ -10,6 +10,7 @@ import cam72cam.mod.fluid.ITank;
 import cam72cam.mod.item.IInventory;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.resource.Identifier;
+import cam72cam.mod.render.BlockRender;
 import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.SerializationException;
 import cam72cam.mod.serialization.TagSerializer;
@@ -264,6 +265,11 @@ public class TileEntity extends net.minecraft.tileentity.TileEntity {
     }
 
     /* Forge Overrides */
+
+    @Override
+    public boolean shouldRenderInPass(int pass) {
+        return (world == null || !world.isRemote || !BlockRender.isModelOnly(this)) && super.shouldRenderInPass(pass);
+    }
 
     private final SingleCache<IBoundingBox, AxisAlignedBB> bbCache =
             new SingleCache<>(internal -> BoundingBox.from(internal).offset(pos.getX(), pos.getY(), pos.getZ()));
