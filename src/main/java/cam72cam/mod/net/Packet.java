@@ -42,6 +42,8 @@ public abstract class Packet {
 
     // Received packet data
     private TagCompound data = new TagCompound();
+    // Received extra binary data, aiming at bypassing nbt size limits
+    protected byte[] raw;
 
     protected final String id = this.getClass().getName();
 
@@ -195,6 +197,7 @@ public abstract class Packet {
 
         public static StreamCodec<FriendlyByteBuf, Message> codec = StreamCodec.composite(
                 ByteBufCodecs.COMPOUND_TAG, Message::write,
+                ByteBufCodecs.BYTE_ARRAY, Message::unpackRawBytes,
                 Message::new
         );
 
@@ -211,8 +214,9 @@ public abstract class Packet {
             }
         }
 
-        public Message(CompoundTag buff) {
+        public Message(CompoundTag buff, byte[] bytes) {
             fromTag(buff);
+            this.packet.raw = bytes;
             initLocation();
         }
 
@@ -230,6 +234,13 @@ public abstract class Packet {
 
         public static CompoundTag write(Message message) {
             return message.packet.data.internal;
+        }
+
+        public static byte[] unpackRawBytes(Message message) {
+            if (message.packet.raw != null) {
+                return message.packet.raw;
+            }
+            return new byte[0];
         }
 
         @Override

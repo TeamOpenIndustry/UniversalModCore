@@ -77,33 +77,33 @@ public class Test {
     @TagField
     private byte[] byteArrayO;
 
-    @org.junit.Test
+    @org.junit.jupiter.api.Test
     public void byteArrays() throws SerializationException {
         TagCompound data = new TagCompound();
         Test t = new Test();
 
         TagSerializer.deserialize(data, t);
-        Assert.assertNull(t.byteArrayO);
+        Assertions.assertNull(t.byteArrayO);
 
         t.byteArrayO = new byte[]{1, 2, -1, Byte.MIN_VALUE, Byte.MAX_VALUE};
         TagSerializer.serialize(data, t);
-        Assert.assertArrayEquals(data.toString(), t.byteArrayO, data.getByteArray("byteArrayO"));
+        Assertions.assertArrayEquals(t.byteArrayO, data.getByteArray("byteArrayO"), data.toString());
 
         Test o = new Test();
         TagSerializer.deserialize(data, o);
-        Assert.assertArrayEquals(t.byteArrayO, o.byteArrayO);
+        Assertions.assertArrayEquals(t.byteArrayO, o.byteArrayO);
 
         t.byteArrayO = new byte[0];
         TagSerializer.serialize(data, t);
-        Assert.assertArrayEquals(t.byteArrayO, data.getByteArray("byteArrayO"));
+        Assertions.assertArrayEquals(t.byteArrayO, data.getByteArray("byteArrayO"));
         o = new Test();
         TagSerializer.deserialize(data, o);
-        Assert.assertArrayEquals(t.byteArrayO, o.byteArrayO);
+        Assertions.assertArrayEquals(t.byteArrayO, o.byteArrayO);
 
         t.byteArrayO = null;
         TagSerializer.serialize(data, t);
-        Assert.assertFalse(data.hasKey("byteArrayO"));
-        Assert.assertNull(data.getByteArray("byteArrayO"));
+        Assertions.assertFalse(data.hasKey("byteArrayO"));
+        Assertions.assertNull(data.getByteArray("byteArrayO"));
     }
 
     @TagField
@@ -141,33 +141,33 @@ public class Test {
     @TagField
     private int[] intArrayO;
 
-    @org.junit.Test
+    @org.junit.jupiter.api.Test
     public void intArrays() throws SerializationException {
         TagCompound data = new TagCompound();
         Test t = new Test();
 
         TagSerializer.deserialize(data, t);
-        Assert.assertNull(t.intArrayO);
+        Assertions.assertNull(t.intArrayO);
 
         t.intArrayO = new int[]{1, 2, -1, Integer.MIN_VALUE, Integer.MAX_VALUE};
         TagSerializer.serialize(data, t);
-        Assert.assertArrayEquals(data.toString(), t.intArrayO, data.getIntArray("intArrayO"));
+        Assertions.assertArrayEquals(t.intArrayO, data.getIntArray("intArrayO"), data.toString());
 
         Test o = new Test();
         TagSerializer.deserialize(data, o);
-        Assert.assertArrayEquals(t.intArrayO, o.intArrayO);
+        Assertions.assertArrayEquals(t.intArrayO, o.intArrayO);
 
         t.intArrayO = new int[0];
         TagSerializer.serialize(data, t);
-        Assert.assertArrayEquals(t.intArrayO, data.getIntArray("intArrayO"));
+        Assertions.assertArrayEquals(t.intArrayO, data.getIntArray("intArrayO"));
         o = new Test();
         TagSerializer.deserialize(data, o);
-        Assert.assertArrayEquals(t.intArrayO, o.intArrayO);
+        Assertions.assertArrayEquals(t.intArrayO, o.intArrayO);
 
         t.intArrayO = null;
         TagSerializer.serialize(data, t);
-        Assert.assertFalse(data.hasKey("intArrayO"));
-        Assert.assertNull(data.getIntArray("intArrayO"));
+        Assertions.assertFalse(data.hasKey("intArrayO"));
+        Assertions.assertNull(data.getIntArray("intArrayO"));
     }
 
     @TagField
