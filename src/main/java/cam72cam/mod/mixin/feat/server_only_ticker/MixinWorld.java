@@ -21,7 +21,7 @@ public class MixinWorld {
     public boolean byPassClientTicker(TileEntity instance, Operation<Boolean> original) {
         if (instance instanceof TileEntityTickable) {
             BlockEntityTickable tickable = (BlockEntityTickable) ((TileEntityTickable) instance).instance();
-            if (tickable != null && !tickable.shouldTickOnClient() && this.isRemote) {
+            if (tickable != null && this.isRemote && !tickable.shouldTickOnClient()) {
                 return true;
             }
         }
