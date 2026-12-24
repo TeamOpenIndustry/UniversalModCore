@@ -49,6 +49,8 @@ public abstract class Packet {
     private MessageContext ctx;
     // Received packet data
     private TagCompound data;
+    // Received extra binary data, aiming at bypassing nbt size limits
+    protected byte[] raw;
 
     protected final String id = this.getClass().getName();
 
@@ -184,6 +186,9 @@ public abstract class Packet {
             String id = data.getString("cam72cam.mod.pktid");
             packet = definitions.get(id).supplier.get();
             packet.data = data;
+
+            packet.raw = new byte[buf.readInt()];
+            buf.readBytes(packet.raw);
         }
 
         @Override
@@ -196,6 +201,13 @@ public abstract class Packet {
                 ModCore.catching(e);
             }
             ByteBufUtils.writeTag(buf, data.internal);
+
+            if (packet.raw != null) {
+                buf.writeInt(packet.raw.length);
+                buf.writeBytes(packet.raw);
+            } else {
+                buf.writeInt(0);
+            }
         }
     }
 
