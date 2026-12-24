@@ -2,6 +2,7 @@ pluginManagement {
     repositories {
         mavenCentral()
         gradlePluginPortal()
+        maven {url = "https://maven.foojay.io/repository/foojay-public/"}
         maven {url = "https://plugins.gradle.org/"}
         maven {url = "https://maven.neoforged.net/releases"}
         maven {url = "https://maven.minecraftforge.net/"}
