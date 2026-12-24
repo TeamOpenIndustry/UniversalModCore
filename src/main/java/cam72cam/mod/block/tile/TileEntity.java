@@ -43,7 +43,7 @@ import java.util.function.Supplier;
 /**
  * TileEntity is an internal class that should only be extended when you need to implement
  * an interface.
- *
+ * <p>
  * If you need to create a standard tile entity and wound up here, take a look at BlockEntity instead.
  *
  * @see BlockEntity
@@ -135,7 +135,7 @@ public class TileEntity extends net.minecraft.tileentity.TileEntity {
 
     /**
      * So this get's called before readFromNBT and allows us to get a world object
-     *
+     * <p>
      * This allows us to set the world object and actually be in a position to load the instance
      */
     @Override
@@ -288,6 +288,11 @@ public class TileEntity extends net.minecraft.tileentity.TileEntity {
     @Override
     public double getMaxRenderDistanceSquared() {
         return instance() != null ? instance().getRenderDistance() * instance().getRenderDistance() : Integer.MAX_VALUE;
+    }
+
+    @Override
+    public boolean shouldRenderInPass(int pass) {
+        return getMaxRenderDistanceSquared() > 0 && super.shouldRenderInPass(pass);
     }
 
     @Override
