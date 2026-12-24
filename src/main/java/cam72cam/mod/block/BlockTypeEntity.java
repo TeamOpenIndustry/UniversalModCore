@@ -173,7 +173,7 @@ public abstract class BlockTypeEntity extends BlockType {
         @Override
         public <T extends net.minecraft.world.level.block.entity.BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
             if (state.getBlock() instanceof BlockTypeInternal) {
-                if (isTickable && !level.isClientSide() || isTickableClientSide & level.isClientSide()) {
+                if (isTickable && !level.isClientSide() || isTickableClientSide && level.isClientSide()) {
                     return (BlockEntityTicker<T>)(BlockEntityTicker<TileEntityTickable>)this::ticker;
                 }
             }
