@@ -24,22 +24,25 @@ import javax.annotation.Nullable;
 
 /**
  * Extension to BlockType that integrates with BlockEntities.
- *
+ * <p>
  * Most if not all of the functions exposed are now redirected to the block entity (break/pick/etc...)
  */
 public abstract class BlockTypeEntity extends BlockType {
     // Cached from ctr
     private final boolean isRedstoneProvider;
     private final boolean isTickable;
+    private final boolean isTickableClientSide;
 
     public BlockTypeEntity(String modID, String name) {
         super(modID, name);
-        TileEntity.register(() -> constructBlockEntity(), id, this);
-        this.isRedstoneProvider = constructBlockEntity() instanceof IRedstoneProvider;
-        this.isTickable = constructBlockEntity() instanceof BlockEntityTickable;
+        TileEntity.register(this::constructBlockEntity, id, this);
+        BlockEntity tile = constructBlockEntity();
+        this.isRedstoneProvider = tile instanceof IRedstoneProvider;
+        this.isTickable = tile instanceof BlockEntityTickable;
+        this.isTickableClientSide = isTickable && ((BlockEntityTickable) tile).shouldTickOnClient();
 
         // Force supplier load (may trigger static blocks like TE registration)
-        constructBlockEntity().supplier(id);
+        tile.supplier(id);
     }
 
     /** Supply your custom BlockEntity constructor here */
@@ -168,8 +171,13 @@ public abstract class BlockTypeEntity extends BlockType {
 
         @Nullable
         @Override
-        public <T extends net.minecraft.world.level.block.entity.BlockEntity> BlockEntityTicker<T> getTicker(Level p_154683_, BlockState p_154684_, BlockEntityType<T> p_154685_) {
-            return p_154684_.getBlock() instanceof BlockTypeInternal && isTickable ? (BlockEntityTicker<T>)(BlockEntityTicker<TileEntityTickable>)this::ticker : null;
+        public <T extends net.minecraft.world.level.block.entity.BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+            if (state.getBlock() instanceof BlockTypeInternal) {
+                if (isTickable && !level.isClientSide() || isTickableClientSide & level.isClientSide()) {
+                    return (BlockEntityTicker<T>)(BlockEntityTicker<TileEntityTickable>)this::ticker;
+                }
+            }
+            return null;
         }
 
         @Override
