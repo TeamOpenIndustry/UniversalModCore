@@ -2,18 +2,15 @@ package cam72cam.mod.block;
 
 import cam72cam.mod.block.tile.TileEntity;
 import cam72cam.mod.entity.Player;
-import cam72cam.mod.entity.boundingbox.BoundingBox;
 import cam72cam.mod.entity.boundingbox.IBoundingBox;
 import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.util.Facing;
 import cam72cam.mod.world.World;
-import net.minecraft.block.Block;
 import net.minecraft.block.properties.IProperty;
 import net.minecraft.block.state.BlockStateContainer;
 import net.minecraft.block.state.IBlockState;
-import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.IBlockAccess;
 import net.minecraftforge.common.property.ExtendedBlockState;
@@ -24,7 +21,7 @@ import javax.annotation.Nonnull;
 
 /**
  * Extension to BlockType that integrates with BlockEntities.
- *
+ * <p>
  * Most if not all of the functions exposed are now redirected to the block entity (break/pick/etc...)
  */
 public abstract class BlockTypeEntity extends BlockType {
@@ -37,10 +34,11 @@ public abstract class BlockTypeEntity extends BlockType {
     public BlockTypeEntity(String modID, String name) {
         super(modID, name);
         TileEntity.register(this::constructBlockEntity, id);
-        this.isRedstoneProvider = constructBlockEntity() instanceof IRedstoneProvider;
+        BlockEntity tile = constructBlockEntity();
+        this.isRedstoneProvider = tile instanceof IRedstoneProvider;
 
         // Force supplier load (may trigger static blocks like TE registration)
-        constructBlockEntity().supplier(id);
+        tile.supplier(id);
     }
 
     /** Supply your custom BlockEntity constructor here */
