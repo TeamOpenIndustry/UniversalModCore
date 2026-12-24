@@ -14,7 +14,7 @@ import net.minecraft.world.IBlockReader;
 
 /**
  * Extension to BlockType that integrates with BlockEntities.
- *
+ * <p>
  * Most if not all of the functions exposed are now redirected to the block entity (break/pick/etc...)
  */
 public abstract class BlockTypeEntity extends BlockType {
@@ -25,10 +25,11 @@ public abstract class BlockTypeEntity extends BlockType {
     public BlockTypeEntity(String modID, String name) {
         super(modID, name);
         TileEntity.register(this::constructBlockEntity, id, this);
-        this.isRedstoneProvider = constructBlockEntity() instanceof IRedstoneProvider;
+        BlockEntity tile = constructBlockEntity();
+        this.isRedstoneProvider = tile instanceof IRedstoneProvider;
 
         // Force supplier load (may trigger static blocks like TE registration)
-        constructBlockEntity().supplier(id);
+        tile.supplier(id);
     }
 
     /** Supply your custom BlockEntity constructor here */
