@@ -17,7 +17,7 @@ public class MixinWorld {
     @Final
     public boolean isRemote;
 
-    @WrapOperation(method = "updateEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/tileentity/TileEntity;isInvalid()Z", ordinal = 0))
+    @WrapOperation(method = "tickBlockEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/tileentity/TileEntity;isRemoved()Z", ordinal = 0))
     public boolean byPassClientTicker(TileEntity instance, Operation<Boolean> original) {
         if (instance instanceof TileEntityTickable) {
             BlockEntityTickable tickable = (BlockEntityTickable) ((TileEntityTickable) instance).instance();
