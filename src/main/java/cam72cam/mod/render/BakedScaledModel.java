@@ -25,60 +25,42 @@ class BakedScaledModel implements IBakedModel {
 
     private final Matrix4 transform;
     private final IBakedModel source;
-    private final boolean isCut;
+    private final Plane plane;
     private final Map<EnumFacing, List<BakedQuad>> quadCache = new HashMap<>();
 
     public BakedScaledModel(IBakedModel source, Matrix4 transform) {
-        this.source = source;
-        this.transform = transform;
-        this.isCut = false;
+        this(source, transform, null);
     }
 
     public BakedScaledModel(IBakedModel source, float height) {
-        this.source = source;
-        transform = new Matrix4().scale(1, height, 1);
-        this.isCut = false;
+        this(source, new Matrix4().scale(1, height, 1));
     }
 
     public BakedScaledModel(IBakedModel source, Matrix4 transform, Plane plane) {
         this.source = source;
         this.transform = transform;
-        this.isCut = true;
-
-        quadCache.put(null, new ArrayList<>());
-        for (EnumFacing dir : EnumFacing.values()) {
-            quadCache.put(dir, new ArrayList<>());
-        }
-
-        long rand = 0;// In 1.12.2 this means seed
-        List<BakedQuad> all = new ArrayList<>();
-        all.addAll(source.getQuads(null, null, rand));
-        for (EnumFacing dir : EnumFacing.values()) {
-            all.addAll(source.getQuads(null, dir, rand));
-        }
-
-        all = transformQuads(all);
-        all = MeshPlaneCutter.cut(all, plane, new BakedQuadAdapter());
-        for (BakedQuad quad : all) {
-            quadCache.get(null).add(quad);
-            EnumFacing dir = quad.getFace();
-            if (dir != null) {
-                quadCache.get(dir).add(quad);
-            }
-        }
+        this.plane = plane;
     }
 
     @Override
     public List<BakedQuad> getQuads(IBlockState state, EnumFacing side, long rand) {
-        if(isCut) {
-            return quadCache.getOrDefault(side, Collections.emptyList());
+        // Cut surfaces are not necessarily on a block boundary. Emit them once as
+        // unculled geometry; the renderer may build a new wrapper for each side.
+        if (plane != null && side != null) return Collections.emptyList();
+        List<BakedQuad> quads = quadCache.get(side);
+        if (quads == null) {
+            quads = plane == null ? transformQuads(source.getQuads(state, side, rand)) : cut(state, rand);
+            quadCache.put(side, quads);
         }
+        return quads;
+    }
 
-        if (quadCache.get(side) == null) {
-            quadCache.put(side, transformQuads(source.getQuads(state, side, rand)));
+    private List<BakedQuad> cut(IBlockState state, long rand) {
+        List<BakedQuad> all = new ArrayList<>(source.getQuads(state, null, rand));
+        for (EnumFacing dir : EnumFacing.values()) {
+            all.addAll(source.getQuads(state, dir, rand));
         }
-
-        return quadCache.get(side);
+        return MeshPlaneCutter.cut(transformQuads(all), plane, new BakedQuadAdapter());
     }
 
     private List<BakedQuad> transformQuads(List<BakedQuad> quads) {
