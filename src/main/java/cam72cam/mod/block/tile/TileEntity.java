@@ -52,7 +52,7 @@ import java.util.function.Supplier;
 /**
  * TileEntity is an internal class that should only be extended when you need to implement
  * an interface.
- *
+ * <p>
  * If you need to create a standard tile entity and wound up here, take a look at BlockEntity instead.
  *
  * @see BlockEntity
