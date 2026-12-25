@@ -155,9 +155,9 @@ public class StandardModel {
         if (worldRenderer == null) {
             List<BakedQuad> quads = new ArrayList<>();
             for (Pair<IBlockState, IBakedModel> model : models) {
-                quads.addAll(model.getRight().getQuads(null, null, 0));
+                quads.addAll(model.getRight().getQuads(model.getLeft(), null, 0));
                 for (EnumFacing facing : EnumFacing.values()) {
-                    quads.addAll(model.getRight().getQuads(null, facing, 0));
+                    quads.addAll(model.getRight().getQuads(model.getLeft(), facing, 0));
                 }
 
             }

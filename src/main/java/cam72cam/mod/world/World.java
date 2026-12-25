@@ -89,12 +89,12 @@ public class World {
         //HACK for fake world created by other mods
         if(world.isRemote && world instanceof WorldClient
                 && (((WorldClient) world).connection == null
-                    || ((WorldClient)world).connection.getClass() != NetHandlerPlayClient.class)){ //Essentials use their own fakeNetHandler
-            //Meaning it is a "fake world" created by other mods for rendering
+                || ((WorldClient)world).connection.getClass() != NetHandlerPlayClient.class)){
             return;
         }
 
-        if (getWorld(world) == null) {
+        World existing = getWorld(world);
+        if (existing == null || existing.internal != world) {
             World worldWrap = new World(world);
             getWorldMap(world).put(worldWrap.getId(), worldWrap);
             world.addEventListener(new WorldEventListener(worldWrap));
@@ -105,7 +105,15 @@ public class World {
     public static void registerEvents() {
         CommonEvents.World.LOAD.subscribe(World::loadWorld);
 
-        CommonEvents.World.UNLOAD.subscribe(world -> getWorldMap(world).remove(world.provider.getDimension()));
+        CommonEvents.World.UNLOAD.subscribe(world -> {
+            World removed = getWorldMap(world).remove(world.provider.getDimension());
+            if (removed != null) {
+                if (removed.isServer) EntityPool.unload(removed);
+                removed.entityByID.clear();
+                removed.entityByUUID.clear();
+                removed.entitiesByClass.clear();
+            }
+        });
 
         CommonEvents.World.TICK.subscribe(world -> onTicks.forEach(fn -> fn.accept(get(world))));
 
@@ -176,6 +184,12 @@ public class World {
         return internal.provider.getDimension();
     }
 
+    public String getStringId() {
+        net.minecraft.world.WorldProvider provider = internal.provider;
+        net.minecraft.world.DimensionType type = net.minecraft.world.DimensionType.getById(provider.getDimension());
+        return type.getName();
+    }
+
     /* Event Methods */
 
     /**
@@ -183,9 +197,12 @@ public class World {
      * Wiring from WorldEventListener
      */
     void onEntityAdded(net.minecraft.entity.Entity entityIn) {
-        if (entityByID.containsKey(entityIn.getEntityId())) {
-            // Dupe
-            return;
+        Entity previous = entityByID.get(entityIn.getEntityId());
+        if (previous != null) {
+            if (previous.internal == entityIn) return;
+            // A re-tracked entity can arrive before the old client's removal callback.
+            // MC Entity.equals compares numeric IDs, not the two object instances.
+            forgetEntity(previous.internal);
         }
 
         Entity entity;
@@ -205,6 +222,26 @@ public class World {
         entitiesByClass.get(entity.getClass()).add(entity);
         entityByID.put(entityIn.getEntityId(), entity);
         entityByUUID.put(entity.getUUID(), entity);
+
+        for (EntityLifecycleListener l : lifecycleListeners) {
+            try { l.onEntityAdded(entityIn); } catch (Exception e) { ModCore.catching(e); }
+        }
+    }
+
+    private void forgetEntity(net.minecraft.entity.Entity entity) {
+        Entity current = entityByID.get(entity.getEntityId());
+        if (current != null && current.internal == entity) {
+            entityByID.remove(entity.getEntityId());
+            if (entityByUUID.get(entity.getUniqueID()) == current) {
+                entityByUUID.remove(entity.getUniqueID());
+            }
+            for (List<Entity> value : entitiesByClass.values()) {
+                value.removeIf(inner -> inner.internal == entity);
+            }
+        }
+        if (entity instanceof ModdedEntity) {
+            tracker.leave((ModdedEntity) entity);
+        }
     }
 
     /**
@@ -216,13 +253,10 @@ public class World {
             ModCore.warn("Somehow removed a null entity?");
             return;
         }
-        for (List<Entity> value : entitiesByClass.values()) {
-            value.removeIf(inner -> inner.getUUID().equals(entity.getUniqueID()));
-        }
-        entityByID.remove(entity.getEntityId());
-        entityByUUID.remove(entity.getUniqueID());
-        if (entity instanceof ModdedEntity){
-            tracker.leave((ModdedEntity) entity);
+        forgetEntity(entity);
+
+        for (EntityLifecycleListener l : lifecycleListeners) {
+            try { l.onEntityRemoved(entity); } catch (Exception e) { ModCore.catching(e); }
         }
     }
 
@@ -250,13 +284,17 @@ public class World {
     public <T extends Entity> T getEntity(UUID id, Class<T> type) {
         Entity ent = entityByUUID.get(id);
         if (ent == null) {
-            return null;
+            CustomEntity offline = EntityPool.lookupOfflineEntity(this, id);
+            if (offline != null) ent = offline;
         }
-        if (!type.isInstance(ent)) {
-            ModCore.warn("When looking for entity %s by id %s, we instead got a %s", type, id, ent.getClass());
-            return null;
-        }
+        if (ent == null) return null;
+        if (!type.isInstance(ent)) return null;
         return (T) ent;
+    }
+
+    // cam72cam.mod.world.World
+    public ModdedEntity createModdedEntity() {
+        return new ModdedEntity(internal);
     }
 
     /** Find UMC entities by type */
@@ -323,6 +361,13 @@ public class World {
     /** Force a chunk for up to 5s */
     public void keepLoaded(Vec3i pos) {
         ChunkManager.flagEntityPos(this, pos);
+    }
+
+    /** Force load a chunk */
+    public void forceLoadChunkAt(Vec3i pos) {
+        if (this.isServer) {
+            internal.getChunk(pos.x >> 4, pos.z >> 4);
+        }
     }
 
     /** Internal, do not use */
@@ -746,5 +791,16 @@ public class World {
 
     public float getSkyLightLevel(Vec3i pos) {
         return internal.getLightFor(EnumSkyBlock.SKY, pos.internal()) / 15f;
+    }
+
+    public interface EntityLifecycleListener {
+        void onEntityAdded(net.minecraft.entity.Entity entity);
+        void onEntityRemoved(net.minecraft.entity.Entity entity);
+    }
+
+    private static final List<EntityLifecycleListener> lifecycleListeners = new ArrayList<>();
+
+    public static void registerLifecycleListener(EntityLifecycleListener listener) {
+        lifecycleListeners.add(listener);
     }
 }

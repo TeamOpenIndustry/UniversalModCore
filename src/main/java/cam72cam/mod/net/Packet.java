@@ -138,6 +138,8 @@ public abstract class Packet {
 		net.sendTo(new Message(this), (EntityPlayerMP) player.internal);
 	}
 
+    protected byte[] raw;
+
     private static class PacketDefinition {
         final String id;
         final Supplier<? extends Packet> supplier;

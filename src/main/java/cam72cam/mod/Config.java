@@ -22,6 +22,9 @@ public class Config {
     @ConfigFile.Comment("Enable Debug Logging")
     public static boolean DebugLogging = false;
 
+    @ConfigFile.Comment("Log server-side entity pool visibility anomalies (rate limited)")
+    public static boolean DebugEntityPool = true;
+
     @ConfigFile.Comment("Write texture sheets to PNGs in cache directory")
     public static boolean DebugTextureSheets = false;
 

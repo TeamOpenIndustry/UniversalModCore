@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.vertex.VertexFormat;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class BakedQuadAdapter implements PrimitiveAdapter<BakedQuad, QuadTemplate> {
@@ -42,7 +43,7 @@ public class BakedQuadAdapter implements PrimitiveAdapter<BakedQuad, QuadTemplat
 
         return new QuadTemplate(
                 source.getSprite(),
-                Facing.fromNormal(plane.normal),
+                Facing.fromNormal(plane.normal.scale(-1)),
                 source.getTintIndex(),
                 source.shouldApplyDiffuseLighting(),
                 false,
@@ -120,23 +121,21 @@ public class BakedQuadAdapter implements PrimitiveAdapter<BakedQuad, QuadTemplat
             return result;
         }
 
-        for (Polygon quad : polygon.convexToQuads()) {
+        // Reverse before splitting: triangle padding must stay at the end, so
+        // consumers using the first three vertices can still compute a normal.
+        List<ClipVertex> outward = new ArrayList<>(polygon.getVertices());
+        Collections.reverse(outward);
+        for (Polygon quad : new Polygon(outward, polygon.getNormal().scale(-1)).convexToQuads()) {
             int[] data = template.source.getVertexData().clone();
-
-            writePosition(data, 0, quad.getVertices().get(3), template.format);
-            writePosition(data, 1, quad.getVertices().get(2), template.format);
-            writePosition(data, 2, quad.getVertices().get(1), template.format);
-            writePosition(data, 3, quad.getVertices().get(0), template.format);
-
-            writeUV(data, 0, quad.getVertices().get(3), template.format);
-            writeUV(data, 1, quad.getVertices().get(2), template.format);
-            writeUV(data, 2, quad.getVertices().get(1), template.format);
-            writeUV(data, 3, quad.getVertices().get(0), template.format);
+            for (int i = 0; i < 4; i++) {
+                writePosition(data, i, quad.getVertices().get(i), template.format);
+                writeUV(data, i, quad.getVertices().get(i), template.format);
+            }
 
             result.add(new BakedQuad(
                     data,
                     template.source.getTintIndex(),
-                    template.source.getFace(),
+                    template.facing.internal,
                     template.source.getSprite(),
                     template.source.shouldApplyDiffuseLighting(),
                     template.source.getFormat()

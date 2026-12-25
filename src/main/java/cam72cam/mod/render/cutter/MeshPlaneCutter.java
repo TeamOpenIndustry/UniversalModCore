@@ -1,6 +1,5 @@
 package cam72cam.mod.render.cutter;
 
-import cam72cam.mod.ModCore;
 import cam72cam.mod.math.Plane;
 import cam72cam.mod.math.Vec3d;
 import org.apache.commons.lang3.tuple.Pair;
@@ -41,12 +40,8 @@ public final class MeshPlaneCutter {
         }
 
         List<List<ClipVertex>> rings = extractRings(allPairs);
-        if (!allPairs.isEmpty() && rings.isEmpty()) {
-            ModCore.error("Fail to get ring with ClipVertex Pairs:");
-            for (Pair<ClipVertex, ClipVertex> pair : allPairs) {
-                ModCore.error("%s -> %s", pair.getLeft().pos, pair.getRight().pos);
-            }
-        }
+        // Grazing cuts and open meshes can produce segments but no closed cap.
+        if (rings.isEmpty()) return result;
 
         Template template = adapter.createTemplate(primitives, plane);
         if (template == null) return result;
@@ -67,12 +62,7 @@ public final class MeshPlaneCutter {
             } else {
                 List<List<ClipVertex>> triangles = earClip(ring, plane.normal);
                 for (List<ClipVertex> tri : triangles) {
-                    List<ClipVertex> quadVerts = new ArrayList<>(4);
-                    quadVerts.add(tri.get(0));
-                    quadVerts.add(tri.get(1));
-                    quadVerts.add(tri.get(2));
-                    quadVerts.add(tri.get(2));
-                    Polygon capPoly = new Polygon(quadVerts, plane.normal);
+                    Polygon capPoly = new Polygon(tri, plane.normal);
                     adapter.prepareCap(capPoly, plane, template);
                     result.addAll(adapter.fromTemplate(capPoly, template));
                 }
@@ -107,6 +97,7 @@ public final class MeshPlaneCutter {
         for (Pair<ClipVertex, ClipVertex> p : pairs) {
             ClipVertex a = getMerged.apply(p.getLeft());
             ClipVertex b = getMerged.apply(p.getRight());
+            if (a == b) continue;
             graph.computeIfAbsent(a, k -> new ArrayList<>()).add(b);
             graph.computeIfAbsent(b, k -> new ArrayList<>()).add(a);
         }
