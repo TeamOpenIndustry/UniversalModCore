@@ -106,6 +106,9 @@ public class World {
         CommonEvents.World.LOAD.subscribe(World::loadWorld);
 
         CommonEvents.World.UNLOAD.subscribe(world -> {
+            // A late unload must not detach a replacement world with the same dimension ID.
+            World current = getWorld(world);
+            if (current != null && current.internal != world) return;
             World removed = getWorldMap(world).remove(world.provider.getDimension());
             if (removed != null) {
                 removed.entityByID.clear();
@@ -183,10 +186,19 @@ public class World {
         return internal.provider.getDimension();
     }
 
+    /** Namespaced dimension ID shared by both sides, not a unique ID for the save. */
     public String getStringId() {
-        net.minecraft.world.WorldProvider provider = internal.provider;
-        net.minecraft.world.DimensionType type = net.minecraft.world.DimensionType.getById(provider.getDimension());
-        return type.getName();
+        return dimensionId(getId());
+    }
+
+    static String dimensionId(int id) {
+        // Forge dimension IDs need not match their type IDs; several worlds can share a type.
+        switch (id) {
+            case 0: return "minecraft:overworld";
+            case -1: return "minecraft:the_nether";
+            case 1: return "minecraft:the_end";
+            default: return "umc:dim_" + id;
+        }
     }
 
     /* Event Methods */
