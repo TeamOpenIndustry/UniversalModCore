@@ -7,6 +7,7 @@ import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.world.World;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.util.ChatAllowedCharacters;
 import net.minecraft.util.math.RayTraceResult;
 
 /** Static Minecraft Client props, don't touch server side */
@@ -63,8 +64,33 @@ public class MinecraftClient {
         return Minecraft.getMinecraft().isGamePaused();
     }
 
-    /** Send a message in the chat window as a local player */
-    public static void sendChatMessage(String message) {
-        Minecraft.getMinecraft().player.sendChatMessage(message);
+    /**
+     * Sends a slash-prefixed command as the local player. Does nothing outside a world.
+     * @throws IllegalArgumentException if the input is not a command or cannot be sent intact
+     */
+    public static void sendPlayerCommand(String command) {
+        if (!isPlayerCommand(command)) {
+            throw new IllegalArgumentException("Expected a slash-prefixed player command of at most 256 characters");
+        }
+        EntityPlayerSP player = Minecraft.getMinecraft().player;
+        if (player != null) {
+            player.sendChatMessage(command);
+        }
+    }
+
+    static boolean isPlayerCommand(String command) {
+        // CPacketChatMessage silently truncates longer strings, potentially changing the command.
+        if (command == null || command.length() < 2 || command.length() > 256 || !command.startsWith("/")) {
+            return false;
+        }
+        if (Character.isWhitespace(command.charAt(1)) || Character.isSpaceChar(command.charAt(1))) {
+            return false;
+        }
+        for (int i = 1; i < command.length(); i++) {
+            if (!ChatAllowedCharacters.isAllowedCharacter(command.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 }
