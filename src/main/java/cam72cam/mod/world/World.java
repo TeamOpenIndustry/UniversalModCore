@@ -89,12 +89,12 @@ public class World {
         //HACK for fake world created by other mods
         if(world.isRemote && world instanceof WorldClient
                 && (((WorldClient) world).connection == null
-                    || ((WorldClient)world).connection.getClass() != NetHandlerPlayClient.class)){ //Essentials use their own fakeNetHandler
-            //Meaning it is a "fake world" created by other mods for rendering
+                || ((WorldClient)world).connection.getClass() != NetHandlerPlayClient.class)){
             return;
         }
 
-        if (getWorld(world) == null) {
+        World existing = getWorld(world);
+        if (existing == null || existing.internal != world) {
             World worldWrap = new World(world);
             getWorldMap(world).put(worldWrap.getId(), worldWrap);
             world.addEventListener(new WorldEventListener(worldWrap));
@@ -105,7 +105,17 @@ public class World {
     public static void registerEvents() {
         CommonEvents.World.LOAD.subscribe(World::loadWorld);
 
-        CommonEvents.World.UNLOAD.subscribe(world -> getWorldMap(world).remove(world.provider.getDimension()));
+        CommonEvents.World.UNLOAD.subscribe(world -> {
+            // A late unload must not detach a replacement world with the same dimension ID.
+            World current = getWorld(world);
+            if (current != null && current.internal != world) return;
+            World removed = getWorldMap(world).remove(world.provider.getDimension());
+            if (removed != null) {
+                removed.entityByID.clear();
+                removed.entityByUUID.clear();
+                removed.entitiesByClass.clear();
+            }
+        });
 
         CommonEvents.World.TICK.subscribe(world -> onTicks.forEach(fn -> fn.accept(get(world))));
 
@@ -174,6 +184,21 @@ public class World {
     /** World's internal ID, Not recommended for general use. */
     public int getId() {
         return internal.provider.getDimension();
+    }
+
+    /** Namespaced dimension ID shared by both sides, not a unique ID for the save. */
+    public String getStringId() {
+        return dimensionId(getId());
+    }
+
+    static String dimensionId(int id) {
+        // Forge dimension IDs need not match their type IDs; several worlds can share a type.
+        switch (id) {
+            case 0: return "minecraft:overworld";
+            case -1: return "minecraft:the_nether";
+            case 1: return "minecraft:the_end";
+            default: return "umc:dim_" + id;
+        }
     }
 
     /* Event Methods */
@@ -323,6 +348,13 @@ public class World {
     /** Force a chunk for up to 5s */
     public void keepLoaded(Vec3i pos) {
         ChunkManager.flagEntityPos(this, pos);
+    }
+
+    /** Force load a chunk */
+    public void forceLoadChunkAt(Vec3i pos) {
+        if (this.isServer) {
+            internal.getChunk(pos.x >> 4, pos.z >> 4);
+        }
     }
 
     /** Internal, do not use */
