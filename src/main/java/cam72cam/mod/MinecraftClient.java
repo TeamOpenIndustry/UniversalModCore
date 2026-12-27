@@ -77,7 +77,7 @@ public class MinecraftClient {
         }
         ClientPlayerEntity player = Minecraft.getInstance().player;
         if (player != null) {
-            player.sendChatMessage(command);
+            player.chat(command);
         }
     }
 
@@ -90,7 +90,7 @@ public class MinecraftClient {
             return false;
         }
         for (int i = 1; i < command.length(); i++) {
-            if (!SharedConstants.isAllowedCharacter(command.charAt(i))) {
+            if (!SharedConstants.isAllowedChatCharacter(command.charAt(i))) {
                 return false;
             }
         }
