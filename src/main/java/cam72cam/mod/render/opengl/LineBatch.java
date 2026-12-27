@@ -2,8 +2,8 @@ package cam72cam.mod.render.opengl;
 
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.util.With;
-import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.VertexBuffer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import org.lwjgl.opengl.GL11;
 
@@ -74,7 +74,7 @@ public final class LineBatch {
             float previousWidth = GL11.glGetFloat(GL11.GL_LINE_WIDTH);
             GL11.glLineWidth(1);
             try {
-                BufferBuilder builder = tessellator.getBuffer();
+                VertexBuffer builder = tessellator.getBuffer();
                 builder.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
 
                 for (int i = 0; i < lineCount; i++) {
