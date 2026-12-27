@@ -8,6 +8,7 @@ import cam72cam.mod.world.World;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.StringUtil;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 
@@ -88,7 +89,7 @@ public class MinecraftClient {
             return false;
         }
         for (int i = 1; i < command.length(); i++) {
-            if (!SharedConstants.isAllowedChatCharacter(command.charAt(i))) {
+            if (!StringUtil.isAllowedChatCharacter(command.charAt(i))) {
                 return false;
             }
         }

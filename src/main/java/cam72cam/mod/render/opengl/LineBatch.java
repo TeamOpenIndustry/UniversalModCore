@@ -2,10 +2,7 @@ package cam72cam.mod.render.opengl;
 
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.util.With;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.*;
 import org.lwjgl.opengl.GL11;
 
 import java.util.Arrays;
@@ -75,8 +72,7 @@ public final class LineBatch {
             float previousWidth = GL11.glGetFloat(GL11.GL_LINE_WIDTH);
             GL11.glLineWidth(1);
             try {
-                BufferBuilder builder = tessellator.getBuilder();
-                builder.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR);
+                BufferBuilder builder = tessellator.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR);
 
                 for (int i = 0; i < lineCount; i++) {
                     int offset = i * COORDINATES_PER_LINE;
@@ -85,13 +81,16 @@ public final class LineBatch {
                     int green = (color >>> 8) & 255;
                     int blue = color & 255;
                     int alpha = color >>> 24;
-                    builder.vertex(positions[offset], positions[offset + 1], positions[offset + 2])
-                            .color(red, green, blue, alpha).endVertex();
-                    builder.vertex(positions[offset + 3], positions[offset + 4], positions[offset + 5])
-                            .color(red, green, blue, alpha).endVertex();
+                    builder.addVertex(positions[offset], positions[offset + 1], positions[offset + 2])
+                            .setColor(red, green, blue, alpha);
+                    builder.addVertex(positions[offset + 3], positions[offset + 4], positions[offset + 5])
+                            .setColor(red, green, blue, alpha);
                 }
 
-                tessellator.end();
+                MeshData data = builder.build();
+                if (data != null) {
+                    BufferUploader.draw(data);
+                }
             } finally {
                 GL11.glLineWidth(previousWidth);
             }
