@@ -2,9 +2,10 @@ package cam72cam.mod.render.opengl;
 
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.util.With;
-import net.minecraft.client.renderer.BufferBuilder;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import org.lwjgl.opengl.GL11;
 
 import java.util.Arrays;
@@ -17,7 +18,7 @@ import java.util.Arrays;
 public final class LineBatch {
     private static final int COORDINATES_PER_LINE = 6;
 
-    private static Tessellator tessellator;
+    private static Tesselator tessellator;
 
     private float[] positions = new float[64 * COORDINATES_PER_LINE];
     private int[] colors = new int[64];
@@ -67,7 +68,7 @@ public final class LineBatch {
                 .lighting(false).lightmap(1, 1).alpha_test(false).color(1, 1, 1, 1);
 
         if (tessellator == null) {
-            tessellator = new Tessellator(1024);
+            tessellator = new Tesselator(1024);
         }
 
         try (With ctx = RenderContext.apply(lineState)) {
@@ -75,7 +76,7 @@ public final class LineBatch {
             GL11.glLineWidth(1);
             try {
                 BufferBuilder builder = tessellator.getBuilder();
-                builder.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
+                builder.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR);
 
                 for (int i = 0; i < lineCount; i++) {
                     int offset = i * COORDINATES_PER_LINE;
