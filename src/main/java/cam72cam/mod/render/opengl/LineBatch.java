@@ -3,8 +3,6 @@ package cam72cam.mod.render.opengl;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.util.With;
 import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.VertexBuffer;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import org.lwjgl.opengl.GL11;
 
 import java.util.Arrays;
@@ -67,16 +65,14 @@ public final class LineBatch {
                 .lighting(false).lightmap(1, 1).alpha_test(false).color(1, 1, 1, 1);
 
         if (tessellator == null) {
-            tessellator = new Tessellator(1024);
+            tessellator = new Tessellator();
         }
 
         try (With ctx = RenderContext.apply(lineState)) {
             float previousWidth = GL11.glGetFloat(GL11.GL_LINE_WIDTH);
             GL11.glLineWidth(1);
             try {
-                VertexBuffer builder = tessellator.getBuffer();
-                builder.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
-
+                tessellator.startDrawing(GL11.GL_LINES);
                 for (int i = 0; i < lineCount; i++) {
                     int offset = i * COORDINATES_PER_LINE;
                     int color = colors[i];
@@ -84,10 +80,9 @@ public final class LineBatch {
                     int green = (color >>> 8) & 255;
                     int blue = color & 255;
                     int alpha = color >>> 24;
-                    builder.pos(positions[offset], positions[offset + 1], positions[offset + 2])
-                            .color(red, green, blue, alpha).endVertex();
-                    builder.pos(positions[offset + 3], positions[offset + 4], positions[offset + 5])
-                            .color(red, green, blue, alpha).endVertex();
+                    tessellator.setColorRGBA_F(red, green, blue, alpha);
+                    tessellator.addVertex(positions[offset], positions[offset + 1], positions[offset + 2]);
+                    tessellator.addVertex(positions[offset + 3], positions[offset + 4], positions[offset + 5]);
                 }
 
                 tessellator.draw();
