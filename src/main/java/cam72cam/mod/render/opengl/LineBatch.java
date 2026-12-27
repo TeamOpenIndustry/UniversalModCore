@@ -74,7 +74,7 @@ public final class LineBatch {
             float previousWidth = GL11.glGetFloat(GL11.GL_LINE_WIDTH);
             GL11.glLineWidth(1);
             try {
-                BufferBuilder builder = tessellator.getBuffer();
+                BufferBuilder builder = tessellator.getBuilder();
                 builder.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
 
                 for (int i = 0; i < lineCount; i++) {
@@ -84,13 +84,13 @@ public final class LineBatch {
                     int green = (color >>> 8) & 255;
                     int blue = color & 255;
                     int alpha = color >>> 24;
-                    builder.pos(positions[offset], positions[offset + 1], positions[offset + 2])
+                    builder.vertex(positions[offset], positions[offset + 1], positions[offset + 2])
                             .color(red, green, blue, alpha).endVertex();
-                    builder.pos(positions[offset + 3], positions[offset + 4], positions[offset + 5])
+                    builder.vertex(positions[offset + 3], positions[offset + 4], positions[offset + 5])
                             .color(red, green, blue, alpha).endVertex();
                 }
 
-                tessellator.draw();
+                tessellator.end();
             } finally {
                 GL11.glLineWidth(previousWidth);
             }
