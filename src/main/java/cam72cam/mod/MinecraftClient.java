@@ -8,7 +8,6 @@ import cam72cam.mod.world.World;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.chat.TextComponent;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 
@@ -76,7 +75,7 @@ public class MinecraftClient {
         }
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
-            player.chat(command);
+            player.connection.sendCommand(command.substring(1));
         }
     }
 
