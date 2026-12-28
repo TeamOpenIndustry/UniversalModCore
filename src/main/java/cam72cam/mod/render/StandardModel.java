@@ -174,15 +174,16 @@ public class StandardModel {
 
             for (Pair<BlockState, IBakedModel> model : models) {
                 List<BakedQuad> quads = new ArrayList<>();
+                Random rand = new Random();
 
                 int i = Minecraft.getInstance().getBlockColors().getColor(model.getLeft(), null, null, 0);
                 float f = (float)(i >> 16 & 255) / 255.0F;
                 float f1 = (float)(i >> 8 & 255) / 255.0F;
                 float f2 = (float)(i & 255) / 255.0F;
 
-                quads.addAll(model.getRight().getQuads(null, null, new Random()));
+                quads.addAll(model.getRight().getQuads(model.getLeft(), null, rand));
                 for (Direction facing : Direction.values()) {
-                    quads.addAll(model.getRight().getQuads(null, facing, new Random()));
+                    quads.addAll(model.getRight().getQuads(model.getLeft(), facing, rand));
                 }
 
                 quads.forEach(quad -> worldRenderer.addVertexData(new MatrixStack().last(), quad, f, f1, f2, 1.0f, 12 << 4, OverlayTexture.NO_OVERLAY));
