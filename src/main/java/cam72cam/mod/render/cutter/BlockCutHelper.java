@@ -2,16 +2,13 @@ package cam72cam.mod.render.cutter;
 
 import cam72cam.mod.math.Plane;
 import cam72cam.mod.math.Vec3d;
-import cam72cam.mod.util.collection.ExpireableMap;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class BlockCutHelper {
 
     private static final double EPS = 1e-6;
-
-    private static final ExpireableMap<Plane, List<Vec3d>> INTERSECTION_CACHE = new ExpireableMap<>(10, true);
-    private static final ExpireableMap<Plane, List<Vec3d>> CLIPPED_CACHE = new ExpireableMap<>(10, true);
 
     private static final Vec3d[] CORNERS = {
             new Vec3d(0, 0, 0),
@@ -32,8 +29,22 @@ public final class BlockCutHelper {
             {3, 7}, {5, 7}, {6, 7}
     };
 
+    private static boolean crosses(double a, double b) {
+        return a * b < 0 && Math.abs(a - b) >= EPS;
+    }
+
     public static float getCutCenterHeight(Plane plane) {
-        List<Vec3d> intersections = getCachedIntersections(plane);
+        // A cut strictly between the bottom and top faces intersects just the four
+        // vertical edges. Keep the same edge order and interpolation as getIntersections.
+        double b0 = plane.distance(CORNERS[0]), t0 = plane.distance(CORNERS[2]);
+        double b1 = plane.distance(CORNERS[1]), t1 = plane.distance(CORNERS[3]);
+        double b2 = plane.distance(CORNERS[4]), t2 = plane.distance(CORNERS[6]);
+        double b3 = plane.distance(CORNERS[5]), t3 = plane.distance(CORNERS[7]);
+        if (crosses(b0, t0) && crosses(b1, t1) && crosses(b2, t2) && crosses(b3, t3)) {
+            return (float) ((b0 / (b0 - t0) + b1 / (b1 - t1) + b2 / (b2 - t2) + b3 / (b3 - t3)) / 4);
+        }
+
+        List<Vec3d> intersections = getIntersections(plane);
 
         if (intersections.isEmpty()) {
             return 0;
@@ -48,7 +59,7 @@ public final class BlockCutHelper {
     }
 
     public static float getFullHeight(Plane plane) {
-        List<Vec3d> vertices = getCachedClippedVertices(plane);
+        List<Vec3d> vertices = getClippedVertices(plane);
 
         if (vertices.isEmpty()) {
             return 1;
@@ -63,7 +74,7 @@ public final class BlockCutHelper {
     }
 
     public static float getCutPlaneMinHeight(Plane plane) {
-        List<Vec3d> intersections = getCachedIntersections(plane);
+        List<Vec3d> intersections = getIntersections(plane);
 
         if (intersections.isEmpty()) {
             return 0;
@@ -78,7 +89,7 @@ public final class BlockCutHelper {
     }
 
     public static float getCutPlaneMaxHeight(Plane plane) {
-        List<Vec3d> intersections = getCachedIntersections(plane);
+        List<Vec3d> intersections = getIntersections(plane);
 
         if (intersections.isEmpty()) {
             return 1;
@@ -138,24 +149,6 @@ public final class BlockCutHelper {
             }
         }
 
-        return result;
-    }
-
-    private static List<Vec3d> getCachedIntersections(Plane plane) {
-        List<Vec3d> result = INTERSECTION_CACHE.get(plane);
-        if (result == null) {
-            result = getIntersections(plane);
-            INTERSECTION_CACHE.put(plane, result);
-        }
-        return result;
-    }
-
-    private static List<Vec3d> getCachedClippedVertices(Plane plane) {
-        List<Vec3d> result = CLIPPED_CACHE.get(plane);
-        if (result == null) {
-            result = getClippedVertices(plane);
-            CLIPPED_CACHE.put(plane, result);
-        }
         return result;
     }
 
