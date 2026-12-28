@@ -75,10 +75,10 @@ dependencies {
     annotationProcessor 'com.google.guava:guava:32.1.2-jre'
     annotationProcessor 'com.google.code.gson:gson:2.8.9'
 
-    compile ('zone.rong:mixinbooter:10.7') {
+    compile ('zone.rong:mixinbooter:12.8') {
         transitive = false
     }
-    annotationProcessor ('zone.rong:mixinbooter:10.7') {
+    annotationProcessor ('zone.rong:mixinbooter:12.8') {
         transitive = false
     }
 
