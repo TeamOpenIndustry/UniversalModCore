@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.model.BakedQuad;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class BakedQuadAdapter implements PrimitiveAdapter<BakedQuad, QuadTemplate> {
@@ -120,7 +121,11 @@ public class BakedQuadAdapter implements PrimitiveAdapter<BakedQuad, QuadTemplat
 
         applyNormal(polygon, template.facing);
 
-        for (Polygon quad : polygon.convexToQuads()) {
+        // Reverse before splitting: triangle padding must stay at the end, so
+        // consumers using the first three vertices can still compute a normal.
+        List<ClipVertex> outward = new ArrayList<>(polygon.getVertices());
+        Collections.reverse(outward);
+        for (Polygon quad : new Polygon(outward, polygon.getNormal().scale(-1)).convexToQuads()) {
             int[] data = template.source.getVertexData().clone();
             List<ClipVertex> quadVerts = quad.getVertices();
 
