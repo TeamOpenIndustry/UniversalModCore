@@ -159,10 +159,11 @@ public class StandardModel {
     public void renderQuads(RenderState state) {
         if (worldRenderer == null) {
             List<BakedQuad> quads = new ArrayList<>();
+            Random rand = new Random();
             for (Pair<BlockState, IBakedModel> model : models) {
-                quads.addAll(model.getRight().getQuads(null, null, new Random()));
+                quads.addAll(model.getRight().getQuads(model.getLeft(), null, rand));
                 for (Direction facing : Direction.values()) {
-                    quads.addAll(model.getRight().getQuads(null, facing, new Random()));
+                    quads.addAll(model.getRight().getQuads(model.getLeft(), facing, rand));
                 }
             }
             if (quads.isEmpty()) {
