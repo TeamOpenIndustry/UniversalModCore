@@ -16,6 +16,8 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.common.registry.EntityEntry;
 
+import java.io.File;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /** Registry of events that fire off on both client and server.  Do not use directly! */
@@ -29,6 +31,21 @@ public class CommonEvents {
         public static final Event<Consumer<net.minecraft.world.World>> LOAD = new Event<>();
         public static final Event<Consumer<net.minecraft.world.World>> UNLOAD = new Event<>();
         public static final Event<Consumer<net.minecraft.world.World>> TICK = new Event<>();
+    }
+
+    /**
+     * Server-side persistence events. The directory is {@code <save>/umc/<dimension>} (e.g.
+     * {@code umc/minecraft_overworld}). Each mod should create its own subdirectory when writing.
+     * LOAD runs after the world is registered and UNLOAD before it is removed.
+     */
+    public static final class WorldData {
+        public static final Event<BiConsumer<cam72cam.mod.world.World, File>> LOAD = new Event<>();
+        public static final Event<BiConsumer<cam72cam.mod.world.World, File>> SAVE = new Event<>();
+        public static final Event<BiConsumer<cam72cam.mod.world.World, File>> UNLOAD = new Event<>();
+
+        static File directory(File saveRoot, String dimensionId) {
+            return new File(new File(saveRoot, "umc"), dimensionId.replace(':', '_'));
+        }
     }
 
     public static final class Block {
@@ -59,11 +76,33 @@ public class CommonEvents {
         @SubscribeEvent
         public static void onWorldLoad(WorldEvent.Load event) {
             World.LOAD.execute(x -> x.accept(event.getWorld()));
+            fireWorldData(event, WorldData.LOAD);
+        }
+
+        @SubscribeEvent
+        public static void onWorldSave(WorldEvent.Save event) {
+            fireWorldData(event, WorldData.SAVE);
         }
 
         @SubscribeEvent
         public static void onWorldUnload(WorldEvent.Unload event) {
-            World.UNLOAD.execute(x -> x.accept(event.getWorld()));
+            try {
+                fireWorldData(event, WorldData.UNLOAD);
+            } finally {
+                World.UNLOAD.execute(x -> x.accept(event.getWorld()));
+            }
+        }
+
+        private static void fireWorldData(WorldEvent event, Event<BiConsumer<cam72cam.mod.world.World, File>> callbacks) {
+            net.minecraft.world.World level = event.getWorld();
+            if (level.isRemote) return;
+
+            // Look up the registered wrapper without creating a world during unload.
+            cam72cam.mod.world.World world = cam72cam.mod.world.World.get(level.provider.getDimension(), false);
+            if (world == null || world.internal != level) return;
+
+            File directory = WorldData.directory(level.getSaveHandler().getWorldDirectory(), world.getStringId());
+            callbacks.execute(callback -> callback.accept(world, directory));
         }
 
         @SubscribeEvent
