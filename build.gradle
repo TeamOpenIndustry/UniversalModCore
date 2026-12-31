@@ -75,10 +75,11 @@ dependencies {
     annotationProcessor 'com.google.guava:guava:32.1.2-jre'
     annotationProcessor 'com.google.code.gson:gson:2.8.9'
 
-    compile ('zone.rong:mixinbooter:12.8') {
+    // MB above has weird things to do with obfuscating...10.x api is compatible with later versions
+    compile ('zone.rong:mixinbooter:10.7') {
         transitive = false
     }
-    annotationProcessor ('zone.rong:mixinbooter:12.8') {
+    annotationProcessor ('zone.rong:mixinbooter:10.7') {
         transitive = false
     }
 
