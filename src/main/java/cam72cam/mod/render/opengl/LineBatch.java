@@ -1,6 +1,7 @@
 package cam72cam.mod.render.opengl;
 
 import cam72cam.mod.math.Vec3d;
+import cam72cam.mod.render.common.RenderContext;
 import cam72cam.mod.util.With;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.Tessellator;
@@ -70,7 +71,7 @@ public final class LineBatch {
             tessellator = new Tessellator(1024);
         }
 
-        try (With ctx = RenderContext.apply(lineState)) {
+        try (With ctx = RenderContext.get().apply(lineState)) {
             float previousWidth = GL11.glGetFloat(GL11.GL_LINE_WIDTH);
             GL11.glLineWidth(1);
             try {

@@ -10,6 +10,8 @@ import cam72cam.mod.net.Packet;
 import cam72cam.mod.net.PacketDirection;
 import cam72cam.mod.render.BlockRender;
 import cam72cam.mod.render.Light;
+import cam72cam.mod.render.common.RenderContext;
+import cam72cam.mod.render.opengl.GlRenderContext;
 import cam72cam.mod.resource.BuiltinPack;
 import cam72cam.mod.resource.Identifier;
 import cam72cam.mod.text.Command;
@@ -187,6 +189,7 @@ public class ModCore {
 
                     constructed = true;
                 }
+                RenderContext.set(new GlRenderContext());
             }
             super.event(event, m);
             m.clientEvent(event);

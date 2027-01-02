@@ -8,7 +8,7 @@ import org.lwjgl.opengl.GL14;
 import java.nio.FloatBuffer;
 import java.util.function.Function;
 
-import static cam72cam.mod.render.opengl.RenderContext.applyBool;
+import static cam72cam.mod.render.opengl.GlRenderContext.applyBool;
 
 public class BlendMode {
     public static final int GL_ZERO = GL11.GL_ZERO;

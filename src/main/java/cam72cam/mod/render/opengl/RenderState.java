@@ -2,6 +2,7 @@ package cam72cam.mod.render.opengl;
 
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.render.OptiFine;
+import cam72cam.mod.render.common.RenderContext;
 import util.Matrix4;
 
 import javax.annotation.Nullable;
