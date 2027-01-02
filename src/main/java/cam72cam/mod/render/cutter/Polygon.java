@@ -80,10 +80,7 @@ public final class Polygon {
         List<ClipVertex> verts = getVertices();
         int n = verts.size();
         if (n < 3) return result;
-        if (n == 4) {
-            result.add(new Polygon(verts, getNormal()));
-            return result;
-        }
+        if (n == 4) return Collections.singletonList(this);
 
         ClipVertex first = verts.get(0);
         for (int i = 1; i < n - 1; i++) {
@@ -106,6 +103,7 @@ public final class Polygon {
             double da,
             double db) {
 
+        // Snap on-plane endpoints instead of extrapolating past an edge within EPS.
         if (Math.abs(da) <= EPS) return a;
         if (Math.abs(db) <= EPS) return b;
         double t = da / (da - db);
